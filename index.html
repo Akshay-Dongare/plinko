@@ -218,6 +218,9 @@ html.lock{overflow:hidden}
 /* a hold on the drop button does not scroll or zoom the page when the thumb moves */
 #go:not(:disabled){touch-action:none}
 @media(pointer:coarse){.app{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.app input{-webkit-user-select:text;user-select:text}}
+/* an installed iPhone app zooms the page on a double tap of a disabled button, and touch-action does not stop it.
+   On a touch screen, a touch goes through a disabled control to the box behind it, and that box does not zoom */
+@media(pointer:coarse){:disabled{pointer-events:none}}
 #go.held:not(:disabled){transform:translateY(2px)}
 .kc{grid-column:3;justify-self:end;font:600 12px/1 Rubik,sans-serif;padding:4px 7px;border-radius:6px;border:1.5px solid currentColor;opacity:.55}
 @media (hover:none){.kc{display:none}}

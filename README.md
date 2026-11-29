@@ -45,6 +45,13 @@ This serves the full app at http://localhost:3000 with an in-memory database and
 - Safari cannot tell the height of the status bar of the installed app, so `startPic` has a small table of iPhone screen heights. A screen that is not in the table gets a usual value, and the shapes can be some points off.
 - Android makes its own start-up screen from `manifest.webmanifest`.
 
+## Double tap on iPhone
+
+- An iPhone app on the Home Screen zooms the page on a double tap of a disabled button. Safari does not. `touch-action:manipulation` does not stop the zoom on a disabled button.
+- It occurs when a player pushes the drop button fast and the button goes off between two pushes: the balance is less than the bet, or the guest balls are used.
+- On a touch screen, a disabled control lets a touch through to the box behind it (`pointer-events:none`), and that box does not zoom. The rule is in a `pointer:coarse` block, so a mouse shows the same cursor as before.
+- A test browser does not have this zoom. Check a change to this rule on the iPhone simulator, in an app that you add to the Home Screen.
+
 ## To clear the game data of all players
 
 - `DATA_V` in `lib/state.js` is the data version. Each save holds the version that wrote it.
