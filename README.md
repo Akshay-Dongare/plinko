@@ -96,4 +96,19 @@ This serves the full app at http://localhost:3000 with an in-memory database and
 - Sessions last 30 days in an HttpOnly cookie. Signing out clears the game from that device.
 - Guest history on a device is merged into the account the first time that device signs in.
 
+## The pot (decided, not built yet)
+
+- The game gets a shared pot. One cent of each dollar bet goes to the pot. Each ball can win the whole pot, and the chance is in proportion to the bet. All players see a win. Then the pot starts again.
+- Why: chips that cost nothing have no stake. A score that counts what a player has left gives the first place to the player who did not play. With the pot, the cent that a casino keeps goes back to one of the players.
+- A simulation of 6 players for 4,000 weeks on the default board: the board took $1.06 from each $100 bet, and the pots gave back $1.00. Each player ended about even. A player who did not play won nothing.
+- There is one pot for the whole game, not one for each table. A small pot does not grow. A table of friends is a view of the same pot.
+- The pot keeps the cents of all earlier players until one ball wins it. Players do not have to play at the same time. After a win the pot starts from a floor, not from zero.
+- The game does not convert amounts, so the pot counts in evenings out. Each player sees the pot in the player's own money.
+- Not added, with the reason:
+  - One buy-in a day. A lock is a stake only for a player who already wants to play.
+  - A round of 10 balls with a meter for the true chance. The meter stops the pull of the game, and the round needs too much thought.
+  - A public list of the debt of each player. All names go red, and the player who played least is at the top.
+  - Fake players. A small player count stays hidden, and the pot and the last winner show.
+- Open: the amount of the floor, the pace of the pot, the look, and the server part. The server must decide who wins the pot, because the pot holds the chips of other players.
+
 Play money only. Nothing here takes or pays out real money.
