@@ -583,6 +583,10 @@ let balls=[],flashes=[],floats=[],slotT=[],running=false,lastTs=0;
 const STOPS=[[0,[255,210,60]],[.4,[255,157,46]],[.7,[255,79,59]],[1,[195,18,122]]];
 function mix(d){for(let i=1;i<STOPS.length;i++){const[a,ca]=STOPS[i-1],[b,cb]=STOPS[i];if(d<=b){const t=(d-a)/(b-a);return ca.map((c,j)=>Math.round(c+(cb[j]-c)*t))}}return STOPS[STOPS.length-1][1]}
 const rgb=(c,k=1)=>`rgb(${c.map(v=>Math.round(v*k)).join(',')})`;
+/* ball colors for each risk (light, middle, edge, rim); Medium keeps the first gold. The color is only a look:
+   the path and the payout of a ball do not depend on it. The chute shows the color of the next ball */
+const BALL={low:['#e3f0ff','#3d8bff','#1c4fc4','#0e2a6e'],medium:['#fff6cf','#ffc531','#d98300','#7a3f00'],high:['#ffe0f0','#e0288a','#97105a','#4a0630']};
+const ballCol=k=>BALL[k]||BALL.medium;
 
 function layout(){
   const b=fig.getBoundingClientRect();W=b.width;H=b.height;dpr=Math.min(2,window.devicePixelRatio||1);
@@ -605,23 +609,26 @@ function buildPegs(){
   // drop chute
   const cw=s*1.2,ch=s*.55,cy=top-s*1.55;
   g.fillStyle='#1d1a33';rr(g,cx-cw/2,cy,cw,ch,ch*.35);g.fill();
-  g.fillStyle='#ffc531';rr(g,cx-cw*.28,cy+ch*.3,cw*.56,ch*.5,ch*.2);g.fill();
+  g.fillStyle=ballCol(S.risk)[1];rr(g,cx-cw*.28,cy+ch*.3,cw*.56,ch*.5,ch*.2);g.fill();
   for(let r=0;r<n;r++)for(let j=0;j<r+3;j++){
     const x=cx+(j-(r+2)/2)*s,y=top+r*dy;
     g.fillStyle='rgba(60,30,0,.13)';g.beginPath();g.arc(x+pegR*.25,y+pegR*.45,pegR,0,7);g.fill();
     g.fillStyle='#2a2647';g.beginPath();g.arc(x,y,pegR,0,7);g.fill();
     g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(x-pegR*.32,y-pegR*.35,pegR*.34,0,7);g.fill();
   }
-  pegLayer=c;
+  c.risk=S.risk;pegLayer=c;
 }
 function buildSprite(){
-  const r=G.ballR,sz=Math.ceil(r*2+4),c=document.createElement('canvas');c.width=c.height=Math.ceil(sz*dpr);
-  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const m=sz/2;
-  const gr=g.createRadialGradient(m-r*.35,m-r*.4,r*.1,m,m,r);
-  gr.addColorStop(0,'#fff6cf');gr.addColorStop(.38,'#ffc531');gr.addColorStop(1,'#d98300');
-  g.fillStyle=gr;g.beginPath();g.arc(m,m,r,0,7);g.fill();
-  g.lineWidth=Math.max(1,r*.13);g.strokeStyle='#7a3f00';g.stroke();
-  sprite={c,sz,m};
+  sprite={};
+  for(const k in BALL){
+    const[c0,c1,c2,c3]=BALL[k],r=G.ballR,sz=Math.ceil(r*2+4),c=document.createElement('canvas');c.width=c.height=Math.ceil(sz*dpr);
+    const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const m=sz/2;
+    const gr=g.createRadialGradient(m-r*.35,m-r*.4,r*.1,m,m,r);
+    gr.addColorStop(0,c0);gr.addColorStop(.38,c1);gr.addColorStop(1,c2);
+    g.fillStyle=gr;g.beginPath();g.arc(m,m,r,0,7);g.fill();
+    g.lineWidth=Math.max(1,r*.13);g.strokeStyle=c3;g.stroke();
+    sprite[k]={c,sz,m};
+  }
 }
 function contact(b,r){const{s,cx,top,dy,L}=G,jx=b.jit[r]*s;return[cx+(b.R[r]-r/2)*s+jx,top+r*dy-Math.sqrt(Math.max(0,L*L-jx*jx))]}
 function pos(b){
@@ -634,6 +641,7 @@ function fmtM(m){return String(m)}
 function draw(){
   if(!G)return;
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  if(pegLayer.risk!==S.risk)buildPegs();   // the risk changed (menu or saved game): paint the chute in the new color
   ctx.drawImage(pegLayer,0,0);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const{n,s,dy,cx,top,pegR,slotW,slotH}=G,mults=TABLES[n][S.risk];
@@ -653,8 +661,7 @@ function draw(){
     ctx.fillStyle=d<.5?'#1d1a33':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(label,x+slotW/2,y+slotH/2+1);
   }
-  const hs=sprite.sz;
-  for(const b of balls){if(b.wait>0)continue;const[x,y]=pos(b);ctx.drawImage(sprite.c,x-sprite.m,y-sprite.m,hs,hs)}
+  for(const b of balls){if(b.wait>0)continue;const[x,y]=pos(b),sp=sprite[b.risk]||sprite.medium;ctx.drawImage(sp.c,x-sp.m,y-sp.m,sp.sz,sp.sz)}
   for(const f of floats){
     const p=f.t/.9,x=cx+(f.k-G.n/2)*s,y=G.slotY-s*.35-p*s*1.3;
     ctx.globalAlpha=Math.max(0,1-p);ctx.font=`700 ${Math.max(13,Math.min(20,s*.55))}px Rubik, system-ui, sans-serif`;
@@ -703,7 +710,7 @@ function makeBall(i){
   R.pop();
   const mult=TABLES[n][S.risk][r],be=[0],T=[Math.sqrt(2*.72/HOP.g)];let rise=0;
   for(let q=1;q<=n;q++){const e=HOP.e[0]+rnd()*(HOP.e[1]-HOP.e[0]),d=q<n?1:1.3;rise=Math.min(.45,Math.max(.03,e*e*(q===1?.72:1+rise)));be.push(2*rise/d+2*Math.sqrt(rise*rise/d/d+rise/d));T.push(Math.sqrt(2*rise/HOP.g)+Math.sqrt(2*(d+rise)/HOP.g))}
-  return{R,jit,k:r,mult,stake:S.bet,ev:S.bet*RTP[n][S.risk],pay:r2(S.bet*mult),seg:0,u:0,sp:.94+rnd()*.12,wait:i*.075,done:false,be,T};
+  return{risk:S.risk,R,jit,k:r,mult,stake:S.bet,ev:S.bet*RTP[n][S.risk],pay:r2(S.bet*mult),seg:0,u:0,sp:.94+rnd()*.12,wait:i*.075,done:false,be,T};
 }
 /* The fall of a ball. The path is fixed before the fall. The ball makes one bounce on each peg of its path and leaves the peg to the side where it landed.
    Each hop to the next peg is a true flight: the side speed does not change, and gravity (HOP.g, in peg distances) makes the curve.

@@ -57,6 +57,9 @@ This serves the full app at http://localhost:3000 with an in-memory database and
 - The ball makes one bounce on each peg of its path. It lands a little to the left or to the right of the top of the peg and leaves the peg to that side.
 - Each hop to the next peg is a true flight. The side speed does not change in the air, and gravity makes the curve. Each hop has its own height and its own time (`HOP` and `makeBall` in `index.html`).
 - Nothing turns the ball in the air and no bounce goes against the peg. A first version used ball physics with a search and a push toward the slot. It let a ball bounce on one peg for more than a second and turned some bounces around, so it looked fixed. It was removed.
+- Each ball has the color of the risk it was dropped with: blue for Low, gold for Medium, magenta for High (`BALL` in `index.html`). The chute at the top shows the color of the next ball. The color is only a look. The path and the payout do not depend on it.
+- The colors came from player feedback that asked for light, medium and heavy balls. Weights that move balls to the edges or to the middle were not added. With these payout tables, a light ball that bounces outward on 55 of 100 bounces pays back 108% to 183%. Risk already gives the same choice, and every board pays back about 99%.
+- A tilt of the board and ball controls in the header lights were not added either. A tilt that works changes the payback, and a tilt that does not work is a fake control. Phones do not show the header lights.
 
 ## Sound and music
 
