@@ -109,6 +109,7 @@ This serves the full app at http://localhost:3000 with an in-memory database and
   - A round of 10 balls with a meter for the true chance. The meter stops the pull of the game, and the round needs too much thought.
   - A public list of the debt of each player. All names go red, and the player who played least is at the top.
   - Fake players. A small player count stays hidden, and the pot and the last winner show.
-- Open: the amount of the floor, the pace of the pot, the look, and the server part. The server must decide who wins the pot, because the pot holds the chips of other players.
+- The pot shows on the board, in the top left corner, across from the last hits. It uses no extra room. The plate is smaller on the smallest phones. Not picked: a sign above the board (the page gets 56 px longer), a tab on the drop button (it covers the settings), a line in the drop button (the guest count is there).
+- Open: the amount of the floor, the pace of the pot, the look of a win, the card of the pot, and the server part. The server must decide who wins the pot, because the pot holds the chips of other players.
 
 Play money only. Nothing here takes or pays out real money.
