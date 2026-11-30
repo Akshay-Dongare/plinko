@@ -146,7 +146,11 @@ node --test dev/pot.test.mjs
 - The winner gets a ticket, like the cash-out ticket: "You won the pot", the amount and one button, Collect. Auto stops. The win goes to the balance when the player pushes Collect, and coins fly from the ticket to the balance. A win that waits shows as a ticket at the next visit, also on another device.
 - Why: when almost no one plays, a light player wins a pot about each 23 days, so a win must not go by unseen. A look that plays by itself is gone after some seconds. The ticket waits, also for a player who comes back later. A win comes with a save, up to 4 seconds after the balls, so it does not belong to one ball. The ticket does not have to match a ball.
 - Not picked: the plate grows to the middle of the board and turns gold for 3 seconds, confetti and a band across the board for 4 seconds, and a gold flash of the plate for 3 seconds. All three go away while the player looks at something else.
-- Open: what the other players see when a pot is won, the card of the pot, and the control on the admin page.
+- When another player wins the pot, a band goes across the board for 4 seconds: "A player won the pot" and the amount, in the money of the player who sees it. Only a player who has the page open at that moment sees it. The winner sees the ticket, not the band.
+- The band shows no name. Many players type joke names, and the game must not look like spam. When no text that a player typed goes to other players, no filter is necessary, and the name card stays true: only the owner of this site can see the name. With few players, a name points to one person.
+- The cost: when almost no one plays, almost no one is on the page at the moment of a win, so few players see the band. A visitor who comes later sees the pot go down and does not learn why.
+- Not picked: the last win under the plate with the name (the name card must change, and a long name is cut on small phones), the last win under the plate with no name (it stays until the next win, so a later visitor learns why the pot went down), the plate counts down from the old pot at the next visit, and nothing new.
+- Open: the card of the pot, and the control on the admin page.
 
 ### The server part of the pot
 
@@ -155,8 +159,8 @@ node --test dev/pot.test.mjs
 - The limit for the day is a counter in the database, not a value in the record. Many saves at the same instant all read the same record, but the database adds to the counter in one step, so the saves cannot pass the limit. The key of the counter has the email, so an account that is deleted and made again has the same counter.
 - A win takes the pot from the database in one step, and the floor goes in its place. Two wins at the same instant cannot take the same pot.
 - A win waits on the server until the browser of the winner says that it added the amount to the balance. The browser says this in the same save that holds the new balance, so a win is not added two times and is not lost.
-- All players see the first word of the name of a winner, 12 characters at most. A deleted account leaves no name in the list. This is a first choice. What the other players see of a win is open.
-- `GET /api/pot` gives the pot and the last 10 wins to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account, and needs a sign-in.
+- The server keeps no name with a win. The list of wins that all players get has the amount and the time of each win. The server keeps the account of each win in the list, but it sends that only to the same account, as `own`. A deleted account leaves no trace in the list.
+- `GET /api/pot` gives the pot and the last 10 wins to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account (`mine`) and the ids of the wins of the account in the list (`own`), and needs a sign-in.
 - The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
 - The pace is the counted bets that one win needs, as an average. The server adds the counted bets of all accounts to a count for each day (UTC). The pace is the bets of 3.5 days at the rate of the last 7 days. The server keeps the pace for 10 minutes, then works it out again.
 - A player who bets much makes the pace slower with those bets. So the game still has about two wins in a week, and that player gets a share of them, not more wins.
@@ -184,5 +188,13 @@ node --test dev/pot.test.mjs
 - When the player asks for less motion, the coins do not fly.
 - A win of the pot is not part of what the board paid back. The open session keeps its pot wins in `potIn`, and the cash-out record keeps them in `pot`. The percent in the history and the two percents on the admin page leave them out. The net and the result of a session include them, because the wins are money of the player.
 - The history and the admin page use one function, `pct`, for each paid-back percent. It rounds to millionths of a percent first, so the noise of a division cannot move a tie. Then it rounds the tie up: a true 66.25% shows as 66.3% in the history, in the facts of the player and in the sum line of the admin page. The sum line counts each bet in evenings out of its session, so it is the same as the percent of a player only when all sessions have the same buy-in.
+
+### The band of a win
+
+- The page shows the band when a read of the pot finds a newer win, the read before was less than 45 seconds earlier, and the page is in view. So the first read after the page opens shows no band, and a win from before a visit shows no band. The page reads the pot each 30 seconds, and the CDN keeps the answer for 5 seconds, so the band comes up to 35 seconds after the win.
+- A win of this account shows no band. A page with a sign-in reads `own` from `GET /api/pot?me=1` before it shows the band. That read also brings the wins that wait, so another device of the winner shows the ticket. If the read fails, the page shows no band, because the win can be of this account.
+- The amount is the win in evenings out times the buy-in of the open session, or of the account before a buy-in, in whole units, as on the plate. A long amount gets a smaller font.
+- The band is over the plate and the last hits, and under the bottom bar of a phone. It comes in with a short movement and goes with a fade. When the player asks for less motion, it does not move.
+- A screen reader reads "A player won the pot" and the amount from a status line.
 
 Play money only. Nothing here takes or pays out real money.

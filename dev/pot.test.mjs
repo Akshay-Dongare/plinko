@@ -209,14 +209,19 @@ test('play: the win comes at the stated odds', async () => {
   assert.ok(Math.abs(wins / N - p) < 4 * Math.sqrt(p * (1 - p) / N), `${wins} wins in ${N} draws, the odds are ${p}`);
 });
 
-// ---------- the names that all players see
+// ---------- what the other players see of a win: the amount and the time, no name
 
-test('shortName: the first word, 12 characters at most', () => {
-  assert.equal(P.shortName('Ann Lee'), 'Ann');
-  assert.equal(P.shortName('  Ann  Lee '), 'Ann');
-  assert.equal(P.shortName('Bartholomew-James Smith'), 'Bartholomew-');
-  assert.equal(P.shortName('\u{1F600}'.repeat(13)), '\u{1F600}'.repeat(12));   // 12 characters, not 12 halves of characters
-  for (const v of ['', '   ', undefined, null]) assert.equal(P.shortName(v), '');
+test('play: a win keeps no name, and no answer sends a name or the id of an account', async () => {
+  await P.potSwitch(true, C);
+  P.seam.roll = () => 0;
+  await P.potAfterSave(await player('u1', 'Ann Lee'), 1, DAY0, undefined, C);
+  assert.ok(!raw('pot:wins').includes('Ann'));                                       // the database keeps no name
+  await kv('HSET', 'pot:wins', 2, JSON.stringify({ seq: 2, ev: 1, t: '', name: 'Old', uid: 'u9' }));   // a record from before this change
+  for (const v of [await P.potView(null, C), await P.potView('u1', C), await P.potStatus(C)]) {
+    assert.deepEqual(v.wins.map(w => Object.keys(w)), [['seq', 'ev', 't'], ['seq', 'ev', 't']]);
+    assert.ok(!/Ann|Old|u9|u1/.test(JSON.stringify(v.wins)), JSON.stringify(v.wins));
+  }
+  assert.equal('own' in await P.potView(null, C), false);                           // the public answer has no wins of an account
 });
 
 // ---------- the switch and the barred list
@@ -292,9 +297,9 @@ test('play: a win takes the whole pot, and the pot starts again from the floor',
   T += 9000;
   assert.deepEqual(await P.potAfterSave(u, 2, DAY0, undefined, C), { amt: 1, won: { id: 1, ev: 4.02 } });
   assert.equal(raw('pot:amt'), '1000000000');
-  assert.deepEqual(await P.potView('u1', C), { on: true, amt: 1, seq: 1, wins: [{ seq: 1, ev: 4.02, t: iso(T0 + 9000), name: 'Ann' }], mine: [{ id: 1, ev: 4.02, t: iso(T0 + 9000) }] });
+  assert.deepEqual(await P.potView('u1', C), { on: true, amt: 1, seq: 1, wins: [{ seq: 1, ev: 4.02, t: iso(T0 + 9000) }], own: [1], mine: [{ id: 1, ev: 4.02, t: iso(T0 + 9000) }] });
   assert.ok(!JSON.stringify(await P.potView(null, C)).includes('u1'));   // the public answer does not have the id of the account
-  assert.deepEqual((await P.potView('u2', C)).mine, []);
+  assert.deepEqual([(await P.potView('u2', C)).own, (await P.potView('u2', C)).mine], [[], []]);
 });
 
 test('play: a roll that is equal to the chance does not win', async () => {
@@ -309,14 +314,15 @@ test('play: a roll that is equal to the chance does not win', async () => {
 test('play: the list keeps the last wins, newest first', async () => {
   await P.potSwitch(true, C);
   P.seam.roll = () => 0;
-  const names = ['Ann', 'Bob', 'Cy', 'Di', 'Ed'];
-  for (let i = 0; i < 5; i++) { T += 60e3; await P.potAfterSave(await player('u' + i, names[i]), 1, DAY0, undefined, C); }
+  for (let i = 0; i < 5; i++) { T += 60e3; await P.potAfterSave(await player('u' + i), 1, DAY0, undefined, C); }
   const v = await P.potView(null, C);
-  assert.deepEqual(v.wins.map(w => [w.seq, w.name]), [[5, 'Ed'], [4, 'Di'], [3, 'Cy']]);
+  assert.deepEqual(v.wins.map(w => [w.seq, w.t]), [[5, iso(T0 + 300e3)], [4, iso(T0 + 240e3)], [3, iso(T0 + 180e3)]]);
   assert.equal(v.seq, 5);
   assert.equal(JSON.parse(raw('pot:wins')).length, 3);                    // the database keeps 3 too
-  await kv('HSET', 'pot:wins', 1, JSON.stringify({ seq: 1, ev: 1, t: '', name: 'Old' }));
+  assert.deepEqual([(await P.potView('u4', C)).own, (await P.potView('u1', C)).own], [[5], []]);   // a win that left the list is not in own
+  await kv('HSET', 'pot:wins', 1, JSON.stringify({ seq: 1, ev: 1, t: '', uid: 'u0' }));
   assert.deepEqual((await P.potView(null, C)).wins.map(w => w.seq), [5, 4, 3]);   // one more in the database: the answer has 3
+  assert.deepEqual((await P.potView('u0', C)).own, []);                    // and own comes from those 3 only
 });
 
 test('day limit: the database counts the day, and a new day starts from zero', async () => {
@@ -449,18 +455,20 @@ test('ack: removes only the wins that the browser names', async () => {
   assert.deepEqual((await P.potView('u1', C)).mine, []);
 });
 
-test('forget: a deleted account leaves no pending win and no name', async () => {
+test('forget: a deleted account leaves no pending win and no trace in the list', async () => {
   await P.potSwitch(true, C);
   const a = await player('u1', 'Ann Lee'), b = await player('u2', 'Bob');
   P.seam.roll = () => 0;
   await P.potAfterSave(a, 1, DAY0, undefined, C);
   await P.potAfterSave(b, 1, DAY0, undefined, C);
   await P.potAfterSave(a, 1, DAY0, undefined, C);
+  await kv('HSET', 'pot:wins', 1, JSON.stringify({ seq: 1, ev: 1.01, t: iso(T0), name: 'Ann', uid: 'u1' }));   // a record from before: it had a name
   await P.potForget('u1');
   assert.equal(raw('potwin:u1'), null);
-  assert.deepEqual((await P.potView('u2', C)).wins.map(w => [w.seq, w.name]), [[3, ''], [2, 'Bob'], [1, '']]);
-  assert.deepEqual((await P.potView('u2', C)).mine.map(w => w.id), [2]);
-  assert.ok(!String(raw('pot:wins')).includes('u1'));
+  const v = await P.potView('u2', C);
+  assert.deepEqual([v.wins.map(w => w.seq), v.own, v.mine.map(w => w.id)], [[3, 2, 1], [2], [2]]);
+  assert.ok(v.wins.every(w => w.ev > 1 && w.t), JSON.stringify(v.wins));   // the list keeps the amount and the time of each win
+  assert.ok(!/u1|Ann/.test(String(raw('pot:wins'))), raw('pot:wins'));
 });
 
 // ---------- the save route
@@ -640,6 +648,13 @@ test('pot route: the wins of an account need a sign-in, and that answer is not c
   const p = await player('u1');
   r = await call(potApi, { sid: p.sid, query: { me: '1' } });
   assert.deepEqual([r.status, r.body, r.headers['cache-control']], [200, { on: false, mine: [] }, 'no-store']);
+  await P.potSwitch(true);
+  P.seam.roll = () => 0;
+  await P.potAfterSave(p, 1, DAY0);
+  r = await call(potApi, { sid: p.sid, query: { me: '1' } });
+  assert.deepEqual([r.body.own, r.body.mine.map(w => w.id)], [[1], [1]]);   // the wins of the account in the list, and the wins that wait
+  r = await call(potApi);
+  assert.deepEqual([r.body.seq, 'own' in r.body, 'mine' in r.body], [1, false, false]);
 });
 
 test('pot route: only GET, and an error is not cached', async () => {
@@ -679,7 +694,7 @@ test('owner route: only the owner can change the pot', async () => {
 
 // ---------- the account route
 
-test('delete account: the pending wins and the name in the list go', async () => {
+test('delete account: the pending wins and the account in the list go', async () => {
   await P.potSwitch(true);
   const a = await player('u1', 'Ann Lee'), b = await player('u2', 'Bob');
   P.seam.roll = () => 0;
@@ -689,7 +704,8 @@ test('delete account: the pending wins and the name in the list go', async () =>
   assert.deepEqual([r.status, r.body], [200, { ok: true }]);
   assert.equal(raw('potwin:u1'), null);
   assert.equal(raw('user:u1'), null);
-  assert.deepEqual((await P.potView()).wins.map(w => w.name), ['Bob', '']);
+  assert.deepEqual([(await P.potView()).wins.map(w => w.seq), (await P.potView('u2')).own], [[2, 1], [2]]);
+  assert.ok(!String(raw('pot:wins')).includes('u1'));
 });
 
 test('delete account: an error in the pot does not stop the delete', async () => {

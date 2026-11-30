@@ -254,6 +254,13 @@ html.lock{overflow:hidden}
 .pot span{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
 .pot b{display:block;font:400 20px/1.15 Bungee,Rubik,sans-serif;font-size:calc(20px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:350px){.pot{top:8px;left:8px;min-width:78px;padding:5px 9px 6px}.pot b{font-size:calc(16px*var(--k,1))}}
+/* a win of another player: a band across the board. It is over the plate and the last hits, and under the bottom bar of a phone */
+.band{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);background:var(--ink);color:#fff;text-align:center;padding:10px 12px 12px;box-shadow:0 8px 18px rgba(40,0,6,.35);z-index:1;pointer-events:none;font:500 12px/1.25 Rubik,sans-serif;transition:opacity .2s ease-out,transform .2s ease-out}
+@starting-style{.band{opacity:0;transform:translateY(-50%) scaleY(.6)}}
+.band.out{opacity:0;transition-timing-function:ease-in}
+.band span{display:block;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
+.band b{display:block;font:400 34px/1.1 Bungee,Rubik,sans-serif;font-size:calc(34px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* a win of the pot: after Collect, coins fly from the win ticket to the balance */
 #wres,#wev{text-wrap:balance}
 .coin{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b8,#ffc531 55%,#d99a00);box-shadow:0 1px 0 #a87400;z-index:11;pointer-events:none}
@@ -288,7 +295,7 @@ html{overflow:hidden;overscroll-behavior:none}
    Before that first focus the page starts behind the status bar: the top padding keeps the game at the same place in the two states */
 @media(max-width:900px) and (min-height:540px) and (display-mode:standalone){html,body{height:100lvh;overflow:hidden}
 .app{padding-top:calc(var(--sat) + 16px)}.fig{height:clamp(200px,min(92vw,100dvh - 392px - var(--sat) - max(14px,var(--sab))),64svh)}}
-@media(prefers-reduced-motion:reduce){.pot{transition:none}.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq{transition:none}.ticket{animation:none}}
+@media(prefers-reduced-motion:reduce){.pot,.band{transition:none}.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq{transition:none}.ticket{animation:none}}
 </style>
 </head>
 <body>
@@ -301,7 +308,7 @@ html{overflow:hidden;overscroll-behavior:none}
       <button class="snd ico" id="mus" type="button" aria-label="Music" aria-pressed="true" title="Stop the music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="n"><path d="M9 18V6l10-2.4v12"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="16.5" cy="15.6" r="2.6" fill="currentColor"/></g><path class="x" d="M4 3.5l16 17"/></svg><span class="bl">Music</span></button>
       <button class="snd ico" id="snd" type="button" aria-label="Mute" aria-pressed="false" title="Mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="M16 9.5l5 5m0-5-5 5"/></svg><span class="bl">Sounds</span></button>
     </div>
-    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><div class="pot" id="pot" hidden><span>The pot</span><b id="potv"></b></div><div class="recent" id="recent" aria-label="Last hits"></div></div>
+    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><div class="pot" id="pot" hidden><span>The pot</span><b id="potv"></b></div><div class="recent" id="recent" aria-label="Last hits"></div><div class="band" id="band" hidden><span>A player won the pot</span><b id="bandv"></b></div><p class="sr" id="bandsr" role="status"></p></div>
   </section>
 
   <aside class="con">
@@ -847,7 +854,7 @@ async function potLoad(mine){
   clearTimeout(potT);potT=0;
   if(!/^https?:$/.test(location.protocol))return;
   const r=await api(mine===true&&me?'/api/pot?me=1':'/api/pot');
-  if(r.ok){potSet(r);if(r.mine&&me)potWins(r.mine)}
+  if(r.ok){potSet(r);if(r.mine&&me)potWins(r.mine);potNews(r)}
   if(pot&&!document.hidden)potT=setTimeout(potLoad,30000);   // a pot that is off is read again at the next start or return to the page
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(potT);potT=0}else potLoad(true)});
@@ -892,6 +899,30 @@ function coins(from){
     c.animate([{transform:`translate(${x0}px,${y0}px) scale(.5)`,opacity:0,easing:'ease-out'},{transform:`translate(${mx}px,${my}px)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x1}px,${y1}px) scale(.6)`,opacity:.9}],{duration:650,delay:i*55,fill:'backwards'}).onfinish=()=>c.remove();
   }
   to.animate([{transform:'none',transformOrigin:'0 60%'},{transform:'scale(1.12)',transformOrigin:'0 60%',offset:.5},{transform:'none',transformOrigin:'0 60%'}],{duration:280,delay:650+7*55,easing:'ease-out'});
+}
+/* a win of another player: a band across the board for 4 seconds, with no name. Only a page in view that read the pot less than 45 seconds
+   before shows it, so the band is for the players on the page at that moment. The first read of a page is not fresh. The winner gets the ticket */
+let potSeq=0,potAt=0,bandT=0;
+async function potNews(r){
+  if(!Number.isInteger(r.seq))return;   // a pot that is off has no seq
+  const prev=potSeq,fresh=Date.now()-potAt<45000;potSeq=Math.max(prev,r.seq);potAt=Date.now();
+  if(!fresh||r.seq<=prev)return;
+  const w=(r.wins||[]).find(x=>x.seq===r.seq);
+  if(!w||!(w.ev>0))return;
+  if(me){   // own: the wins of this account in the list. A win of this account, also on its other device, gets the ticket and no band
+    let own=r.own;
+    if(!own){const m=await api('/api/pot?me=1');if(m.mine&&me)potWins(m.mine);own=m.own}
+    if(!Array.isArray(own)||own.includes(w.seq))return;   // also when that read fails: the win can be of this account
+  }
+  if(!document.hidden)band(w.ev);   // after the read of own too, because the page can go out of view during it
+}
+// the amount in the money of this player, as on the plate. Bungee needs up to 22.4 px for each character at 34 px
+function band(ev){
+  const e=$('band'),b=$('bandv'),t=whole(ev*(S.unit||stake()));
+  clearTimeout(bandT);e.classList.remove('out');
+  b.textContent=t;b.style.setProperty('--k',Math.min(1,(($('fig').clientWidth||300)-24)/(22.4*t.length)).toFixed(3));
+  e.hidden=false;$('bandsr').textContent='A player won the pot: '+t+'.';
+  bandT=setTimeout(()=>{e.classList.add('out');bandT=setTimeout(()=>{e.hidden=true;e.classList.remove('out');$('bandsr').textContent=''},200)},4000);
 }
 function press(){if(AUTO.on)stopAuto();else if(S.mode==='auto')startAuto();else drop(1)}
 /* hold Space or the button: 1 ball now, then 1 ball each HOLD_GAP ms until release */
