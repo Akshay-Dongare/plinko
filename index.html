@@ -247,6 +247,13 @@ html.lock{overflow:hidden}
 .recent .chip{min-width:54px;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.12)}
 .recent .chip.pop{animation:pop2 .25s ease-out}
 @keyframes pop2{from{transform:translateY(-8px) scale(.7);opacity:0}}
+/* the pot: a plate in the top left corner of the board, across from the last hits. It shows only while the pot is on.
+   It has no button edge: pushing it does nothing yet */
+.pot{position:absolute;top:12px;left:12px;min-width:96px;min-height:44px;border-radius:12px;background:var(--ink);color:#fff;padding:7px 12px 8px;font:500 11px/1.25 Rubik,sans-serif;pointer-events:none;transition:opacity .2s ease-out}
+@starting-style{.pot{opacity:0}}
+.pot span{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
+.pot b{display:block;font:400 20px/1.15 Bungee,Rubik,sans-serif;font-size:calc(20px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:350px){.pot{top:8px;left:8px;min-width:78px;padding:5px 9px 6px}.pot b{font-size:calc(16px*var(--k,1))}}
 @media(max-width:900px){html,body{height:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}.fig{height:clamp(300px,92vw,64svh)}.con{overflow:visible}.ctl,.cbody{overflow:visible}.foot{position:sticky;bottom:0;border-radius:0 0 18px 18px;box-shadow:0 -8px 16px rgba(40,0,6,.12);z-index:2}.recent .chip:nth-child(n+5){display:none}}
 @media(max-width:480px){.bulbs{display:none}.top{justify-content:space-between}.bulbs+#acct{margin-left:auto}.cab{padding:8px 10px 10px;border-radius:20px}}
 /* phone header: the title gets smaller, so that Account and the two round buttons keep their size */
@@ -278,7 +285,7 @@ html{overflow:hidden;overscroll-behavior:none}
    Before that first focus the page starts behind the status bar: the top padding keeps the game at the same place in the two states */
 @media(max-width:900px) and (min-height:540px) and (display-mode:standalone){html,body{height:100lvh;overflow:hidden}
 .app{padding-top:calc(var(--sat) + 16px)}.fig{height:clamp(200px,min(92vw,100dvh - 392px - var(--sat) - max(14px,var(--sab))),64svh)}}
-@media(prefers-reduced-motion:reduce){.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq{transition:none}.ticket{animation:none}}
+@media(prefers-reduced-motion:reduce){.pot{transition:none}.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq{transition:none}.ticket{animation:none}}
 </style>
 </head>
 <body>
@@ -291,7 +298,7 @@ html{overflow:hidden;overscroll-behavior:none}
       <button class="snd ico" id="mus" type="button" aria-label="Music" aria-pressed="true" title="Stop the music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="n"><path d="M9 18V6l10-2.4v12"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="16.5" cy="15.6" r="2.6" fill="currentColor"/></g><path class="x" d="M4 3.5l16 17"/></svg><span class="bl">Music</span></button>
       <button class="snd ico" id="snd" type="button" aria-label="Mute" aria-pressed="false" title="Mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="M16 9.5l5 5m0-5-5 5"/></svg><span class="bl">Sounds</span></button>
     </div>
-    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><div class="recent" id="recent" aria-label="Last hits"></div></div>
+    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><div class="pot" id="pot" hidden><span>The pot</span><b id="potv"></b></div><div class="recent" id="recent" aria-label="Last hits"></div></div>
   </section>
 
   <aside class="con">
@@ -801,7 +808,7 @@ function ui(){
   $('cost').textContent=cost;
   $('msg').classList.toggle('hint',!started);
   $('msg').textContent=!started?`${trial?'Play money only. ':''}Buy in to receive ${whole(stake())} in chips.`:broke?'You have no chips. Re-buy to play again.':g.disabled&&!live&&!spent?'Your bet is more than your balance.':'';
-  renderRecent();
+  renderRecent();potUI();
   const mu=$('mus');if(!S.music)musStop();mu.classList.toggle('off',!S.music);mu.setAttribute('aria-pressed',String(S.music));mu.title=S.music?'Stop the music':'Start the music';
   const sd=$('snd');sd.classList.toggle('off',S.muted);sd.setAttribute('aria-pressed',String(S.muted));sd.title=S.muted?'Unmute':'Mute';
 }
@@ -812,6 +819,20 @@ function renderRecent(){
   const grew=recentKey!==''&&S.dropped>+recentKey.split(':')[0];recentKey=k;
   $('recent').innerHTML=top.map((m,i)=>{const[b,c]=chipCol(m);return`<span class="chip${i===0&&grew?' pop':''}" style="background:${b};color:${c}">${fmtM(m)}\u00d7</span>`}).join('');
 }
+/* the pot: the server keeps it in evenings out. The plate shows it in the money of this player: evenings out times the buy-in.
+   The page reads it at the start, when the page comes back into view, and each 30 seconds while the pot is on. Each save answer also brings it */
+let pot=null,potT=0;
+// a long amount gets a smaller font, so that the plate keeps its width and covers no peg. Bungee needs up to 13.2 px for each character at 20 px
+function potUI(){const e=$('pot');if(e.hidden!==!pot)e.hidden=!pot;if(!pot)return;const t=whole(pot.amt*(S.unit||stake()));if(e._t!==t){const b=$('potv');b.textContent=e._t=t;b.style.setProperty('--k',Math.min(1,72/(13.2*t.length)).toFixed(3))}}
+const potSet=p=>{pot=p&&p.on!==false&&Number.isFinite(p.amt)&&p.amt>=0?{amt:p.amt}:null;potUI()};
+async function potLoad(){
+  clearTimeout(potT);potT=0;
+  if(!/^https?:$/.test(location.protocol))return;
+  const r=await api('/api/pot');
+  if(r.ok)potSet(r);
+  if(pot&&!document.hidden)potT=setTimeout(potLoad,30000);   // a pot that is off is read again at the next start or return to the page
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(potT);potT=0}else potLoad()});
 function press(){if(AUTO.on)stopAuto();else if(S.mode==='auto')startAuto();else drop(1)}
 /* hold Space or the button: 1 ball now, then 1 ball each HOLD_GAP ms until release */
 const HOLD_WAIT=350,HOLD_GAP=180;
@@ -1012,7 +1033,7 @@ async function push(keep){
   pushing=true;dirty=false;
   const r=await api('/api/state',{method:'PUT',body:{state:S,rev},keepalive:keep===true});
   pushing=false;
-  if(r.ok)rev=r.rev;
+  if(r.ok){rev=r.rev;if(r.pot)potSet(r.pot)}
   else if(r.status===409){rev=r.rev;if(r.state)adopt(r.state);else dirty=true}
   else if(r.status===401){me=null;acctUI();return}
   else{dirty=true;pushT=setTimeout(push,8000);return}
@@ -1264,7 +1285,7 @@ function start(data){
   layout();ui();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw());
   try{if(canGate&&!localStorage.getItem('plinko-sync')&&!(visitor()&&guestLeft()))setGate(true)}catch(e){}
-  initAccount();
+  initAccount();potLoad();
   try{if(localStorage.getItem('plinko-sync')&&!gated)audio()}catch(e){}   // signed in: a browser that lets sound start with no touch plays the music at once
   picT=setTimeout(startPic,800);addEventListener('resize',()=>{clearTimeout(picT);picT=setTimeout(startPic,800)});
 }

@@ -111,7 +111,7 @@ node --test dev/pot.test.mjs
 - Sessions last 30 days in an HttpOnly cookie. Signing out clears the game from that device.
 - Guest history on a device is merged into the account the first time that device signs in.
 
-## The pot (the server part is built, the game does not show it yet)
+## The pot (it is off: a win does not go to the balance yet)
 
 - The game gets a shared pot. One cent of each dollar bet goes to the pot. Each ball can win the whole pot, and the chance is in proportion to the bet. All players see a win. Then the pot starts again.
 - Why: chips that cost nothing have no stake. A score that counts what a player has left gives the first place to the player who did not play. With the pot, the cent that a casino keeps goes back to one of the players.
@@ -136,7 +136,7 @@ node --test dev/pot.test.mjs
 - The cost: in a quiet game the players get back more than they bet (about $10 of each $100 bet, and the board takes $1.06). Chips cost nothing, so this is accepted.
 - Not picked: a quarter of an evening, a tenth of an evening, and no house money (one fifth of each pot stays for the next win).
 - A choice for the pot must work when almost no one plays. Do not pick an option because it is good with many players.
-- Open: the amount of the caps, the look of a win, the card of the pot, the control on the admin page, and the game part (the plate, and the win that goes to the balance).
+- Open: the least pace, the amount of the caps, the look of a win, the card of the pot, the control on the admin page, and the win that goes to the balance.
 
 ### The server part of the pot
 
@@ -153,5 +153,14 @@ node --test dev/pot.test.mjs
 - A simulation of 300 weeks with the code of the server: 20 evenings out of bets in a week give 1.75 wins in a week, 150 give 2.1, and 1,000 give 2.0 with an average win of 6 evenings out. 5 evenings out in a week give one win in 2 weeks. A new pot has no play before it, so its first week has 3 to 7 wins.
 - The amounts are in `POT` in `lib/pot.js`. One cent of each dollar, 3.5 days between wins and the floor of 1 evening out are decided. The other amounts are first values, not decided: a least pace of 10 evenings out, and for one account 1 evening out for each second and 20 for each day.
 - The tests use the in-memory database of the dev server, which has the same commands as Redis. They do not show that the code works with the real database. Do that check before the pot goes on.
+
+### The plate of the pot
+
+- The board shows the plate only while the pot is on. With the pot off, the page looks the same as before.
+- The plate shows the pot in the money of the player, in whole units: the evenings out times the buy-in of the open session, or times the buy-in of the account before a buy-in. A guest sees the plate too.
+- A long amount gets a smaller font, so that the plate keeps its width. The free space between the plate and the pegs is 12 px or more on the phones that the tests use (a phone 360 wide has the least). Do not make the plate wider or taller without that check.
+- The page reads `GET /api/pot` at the start and when the page comes back into view. While the pot is on, it reads the pot again each 30 seconds, and each save answer also brings the pot. A pot that is off is read again only at the next start or return to the page.
+- The plate has no player count: a small count tells a visitor that the game is empty. It has no button edge, because pushing it does nothing until the card of the pot is built.
+- The game does not add a win to the balance yet, and does not tell the server about it. The win waits on the server, so it is not lost, but the plate goes back to the floor. Turn the pot on only after that part is built.
 
 Play money only. Nothing here takes or pays out real money.
