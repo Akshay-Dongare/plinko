@@ -37,7 +37,7 @@ globalThis.fetch = async (url, init = {}) => {
 
 // The API files read the environment when they load, so import them after it is set.
 const routes = {};
-for (const n of ['auth', 'state', 'admin']) routes['/api/' + n] = (await import(path.join(root, 'api', n + '.js'))).default;
+for (const n of ['auth', 'state', 'admin', 'pot']) routes['/api/' + n] = (await import(path.join(root, 'api', n + '.js'))).default;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.md': 'text/markdown; charset=utf-8' };

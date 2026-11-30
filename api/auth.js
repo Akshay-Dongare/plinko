@@ -10,6 +10,7 @@ import {
   currentUser, startSession
 } from '../lib/http.js';
 import { cleanName, cleanStake, hasHistory } from '../lib/state.js';
+import { potForget } from '../lib/pot.js';
 
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const CODE_TTL = 600;
@@ -187,6 +188,7 @@ export default async function handler(req, res) {
         ['DEL', 'creds:' + user.id], ['DEL', 'state:' + user.id], ['DEL', 'user:' + user.id],
         ['DEL', 'email:' + user.email], ['SREM', 'users', user.id], ['DEL', 'sess:' + user.sid]
       ]);
+      try { await potForget(user.id); } catch (e) { console.error('pot', e); }
       return send(res, 200, { ok: true }, [cookie('sid', '', 0, s.secure)]);
     }
 

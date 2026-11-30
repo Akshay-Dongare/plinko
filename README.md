@@ -12,10 +12,12 @@ Live at https://plinko.akshaydongare.com
 | `icon-maskable-512.png` | The home screen icon for Android. Android cuts this icon to a circle or to a different shape, so the board is smaller and stays in the middle. `manifest.webmanifest` points to it. |
 | `admin.html` | Players dashboard at `/admin`, only for the emails in `ADMIN_EMAILS`. |
 | `api/auth.js` | Sign-in: 6-digit email codes, passkeys, sign out, delete account. |
-| `api/state.js` | Loads and saves each player's game (balance, settings, cash-out history). |
-| `api/admin.js` | Every player's email, dates and history for the dashboard. |
-| `lib/` | Redis over REST, cookies and sessions, email sending. |
-| `dev/serve.mjs` | Local dev server with an in-memory database and fake email. |
+| `api/state.js` | Loads and saves each player's game (balance, settings, cash-out history). Each save also feeds the pot when the pot is on. |
+| `api/pot.js` | The shared pot and its last wins, for all visitors. |
+| `api/admin.js` | Every player's email, dates and history for the dashboard. The switch of the pot. |
+| `lib/` | Redis over REST, cookies and sessions, email sending, the rules of the pot (`lib/pot.js`). |
+| `dev/serve.mjs` | Local dev server with an in-memory database (`dev/db.mjs`) and fake email. |
+| `dev/pot.test.mjs` | Tests for the pot. They need no secrets and no network. |
 
 No build step: Vercel serves the HTML files as they are and runs `api/` as functions.
 
@@ -27,6 +29,12 @@ node dev/serve.mjs
 ```
 
 This serves the full app at http://localhost:3000 with an in-memory database and fake email, so it needs no secrets. Sign-in codes print in the terminal. Any email works, and `akshay@akshaydongare.com` is the admin. Data is lost when the server stops.
+
+To run the tests of the pot:
+
+```
+node --test dev/pot.test.mjs
+```
 
 ## Environment variables (set in Vercel)
 
@@ -103,7 +111,7 @@ This serves the full app at http://localhost:3000 with an in-memory database and
 - Sessions last 30 days in an HttpOnly cookie. Signing out clears the game from that device.
 - Guest history on a device is merged into the account the first time that device signs in.
 
-## The pot (decided, not built yet)
+## The pot (the server part is built, the game does not show it yet)
 
 - The game gets a shared pot. One cent of each dollar bet goes to the pot. Each ball can win the whole pot, and the chance is in proportion to the bet. All players see a win. Then the pot starts again.
 - Why: chips that cost nothing have no stake. A score that counts what a player has left gives the first place to the player who did not play. With the pot, the cent that a casino keeps goes back to one of the players.
@@ -120,6 +128,19 @@ This serves the full app at http://localhost:3000 with an in-memory database and
 - The pot rides on the save. At each save, the server works out the bets of the account since its last save, adds one cent of each dollar to the pot and draws the win. The answer to the save carries the pot. A read-only route gives the pot to a guest and to a player who does not play. A guest sees the pot but cannot win it.
 - Chips cost nothing, so a player can push Re-buy all day and bet the maximum. A faked save gives the same result. A cap stops both: the server counts only so much betting for one account in one second and in one day. The site owner can bar an account from the pot.
 - Not picked now: the server deals the balls in racks of 25. It stops a faked save at one call for each rack, but the server must then own the balance. It is the way to go if chips become scarce.
-- Open: the amount of the floor, the pace of the pot, the amount of the caps, the look of a win, and the card of the pot.
+- Open: the amount of the floor, the pace of the pot, the amount of the caps, the look of a win, the card of the pot, the control on the admin page, and the game part (the plate, and the win that goes to the balance).
+
+### The server part of the pot
+
+- The pot is off until the site owner turns it on. With the pot off, a save has the same answer and the same record as before.
+- The server keeps a record with each save: the bets that it counted, and the time. The browser cannot write this record. The new bets of a save count up to a limit for each second since the last save, and up to a limit for each day.
+- The limit for the day is a counter in the database, not a value in the record. Many saves at the same instant all read the same record, but the database adds to the counter in one step, so the saves cannot pass the limit. The key of the counter has the email, so an account that is deleted and made again has the same counter.
+- A win takes the pot from the database in one step, and the floor goes in its place. Two wins at the same instant cannot take the same pot.
+- A win waits on the server until the browser of the winner says that it added the amount to the balance. The browser says this in the same save that holds the new balance, so a win is not added two times and is not lost.
+- All players see the first word of the name of a winner, 12 characters at most. A deleted account leaves no name in the list. This is a first choice. The look of a win is open.
+- `GET /api/pot` gives the pot and the last 10 wins to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account, and needs a sign-in.
+- The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
+- The amounts are in `POT` in `lib/pot.js`. One cent of each dollar is decided. The other amounts are first values, not decided: a floor of 1 evening out, one win for each 200 evenings out of counted bets, and for one account 1 evening out for each second and 20 for each day.
+- The tests use the in-memory database of the dev server, which has the same commands as Redis. They do not show that the code works with the real database. Do that check before the pot goes on.
 
 Play money only. Nothing here takes or pays out real money.
