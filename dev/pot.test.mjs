@@ -23,7 +23,7 @@ const authApi = (await import('../api/auth.js')).default;
 const realRoll = P.seam.roll, realNow = P.seam.now;
 const NANO = 1e9, T0 = Date.UTC(2026, 10, 29, 12, 0, 0), DAY0 = '2026-11-29', NO_WIN = 0.999999;
 // A fixed set of amounts for the tests of the library. The tests of the routes use the amounts of the game (P.POT).
-const C = { share: 0.01, floor: 1, pace: 200, rate: 1, window: 60, day: 20, keep: 3 };
+const C = { share: 0.01, floor: 1, aim: 3.5, least: 200, fresh: 600, rate: 1, window: 60, day: 20, keep: 3 };   // a test has little play, so its pace is 200
 let T = T0;
 
 beforeEach(() => { db.clear(); exp.clear(); down = null; T = T0; P.seam.now = () => T; P.seam.roll = () => NO_WIN; });
@@ -31,6 +31,8 @@ beforeEach(() => { db.clear(); exp.clear(); down = null; T = T0; P.seam.now = ()
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
 const raw = k => db.get('plinko:' + k) ?? null;
 const iso = t => new Date(t).toISOString();
+const G = v => String(Math.round(v * NANO));                 // an amount as the database keeps it
+const dayBefore = n => iso(T0 - n * 86400e3).slice(0, 10);
 
 async function player(id, name = 'Ann Lee', email = id + '@example.com') {
   await kv('SET', 'user:' + id, JSON.stringify({ id, email, name, cur: 'USD', buyin: 100, created: iso(T0) }));
@@ -154,11 +156,33 @@ test('account: a record that is not correct gives a new start', () => {
 // ---------- the draw
 
 test('chance: in proportion to the bet, and the same for one save or for many', () => {
-  assert.equal(P.chance(0, C), 0);
-  near(P.chance(200, C), 1 - 1 / Math.E, 1e-12);
-  near(P.chance(0.01, C), 0.01 / 200, 1e-8);                              // a small bet: the bet divided by the pace
-  near(1 - (1 - P.chance(3, C)) * (1 - P.chance(5, C)), P.chance(8, C), 1e-12);
-  near(P.chance(100, { ...C, pace: 100 }), 1 - 1 / Math.E, 1e-12);
+  assert.equal(P.chance(0, 200), 0);
+  near(P.chance(200, 200), 1 - 1 / Math.E, 1e-12);
+  near(P.chance(0.01, 200), 0.01 / 200, 1e-8);                            // a small bet: the bet divided by the pace
+  near(1 - (1 - P.chance(3, 200)) * (1 - P.chance(5, 200)), P.chance(8, 200), 1e-12);
+  near(P.chance(100, 100), 1 - 1 / Math.E, 1e-12);
+});
+
+// ---------- the pace: the counted bets that one win needs, on average
+
+test('paceFrom: with no play, the pace is the least', () => {
+  assert.equal(P.paceFrom([], T0, { aim: 3.5, least: 10 }), 10);
+  assert.equal(P.paceFrom([null, 'x', undefined, null, null, null, null, null], T0, { aim: 3.5, least: 10 }), 10);
+});
+
+test('paceFrom: steady play gives the same pace at each time of the day', () => {
+  const cfg = { aim: 3.5, least: 10 }, midnight = Date.UTC(2026, 10, 29), week = Array(7).fill(G(20));   // 20 evenings each day
+  near(P.paceFrom([G(0), ...week], midnight, cfg), 70);                    // 3.5 days of this play
+  near(P.paceFrom([G(10), ...week], midnight + 12 * 3600e3, cfg), 70);     // at noon, half of today is in
+  near(P.paceFrom([G(15), ...week], midnight + 18 * 3600e3, cfg), 70);
+});
+
+test('paceFrom: the aim and the least', () => {
+  const days = [G(0), ...Array(7).fill(G(20))], midnight = Date.UTC(2026, 10, 29);
+  near(P.paceFrom(days, midnight, { aim: 7, least: 10 }), 140);            // one win each week needs two times the bets
+  near(P.paceFrom(days, midnight, { aim: 1, least: 10 }), 20);
+  assert.equal(P.paceFrom(days, midnight, { aim: 1, least: 50 }), 50);
+  near(P.paceFrom([G(1)], midnight, { aim: 3.5, least: 0.1 }), 0.5);       // 1 evening in the 7 days
 });
 
 test('roll: the real dice give numbers from 0 up to 1', () => {
@@ -271,9 +295,9 @@ test('play: a win takes the whole pot, and the pot starts again from the floor',
 test('play: a roll that is equal to the chance does not win', async () => {
   await P.potSwitch(true, C);
   const u = await player('u1');
-  P.seam.roll = () => P.chance(2, C);
+  P.seam.roll = () => P.chance(2, 200);
   assert.equal((await P.potAfterSave(u, 2, DAY0, undefined, C)).won, undefined);
-  P.seam.roll = () => P.chance(2, C) - 1e-12;
+  P.seam.roll = () => P.chance(2, 200) - 1e-12;
   assert.equal((await P.potAfterSave(u, 2, DAY0, undefined, C)).won.id, 1);
 });
 
@@ -306,7 +330,7 @@ test('day limit: the chance is for the counted part only', async () => {
   await P.potSwitch(true, C);
   const u = await player('u1');
   await P.potAfterSave(u, 15, DAY0, undefined, C);
-  P.seam.roll = () => (P.chance(5, C) + P.chance(15, C)) / 2;
+  P.seam.roll = () => (P.chance(5, 200) + P.chance(15, 200)) / 2;
   assert.deepEqual(await P.potAfterSave(u, 15, DAY0, undefined, C), { amt: 1.2 });  // 5 count: this roll does not win
   assert.equal((await P.potAfterSave(await player('u2', 'Bob'), 15, DAY0, undefined, C)).won.id, 1);   // 15 count: the same roll wins
 });
@@ -323,6 +347,63 @@ test('day limit: a new account with the same email has the same counter', async 
   await P.potSwitch(true, C);
   assert.deepEqual(await P.potAfterSave(await player('u1', 'Ann', 'ann@example.com'), 20, DAY0, undefined, C), { amt: 1.2 });
   assert.equal(await P.potAfterSave(await player('u9', 'Ann', 'ann@example.com'), 20, DAY0, undefined, C), null);
+});
+
+test('pace: the counted bets of each save go to the count of the day', async () => {
+  await P.potSwitch(true, C);
+  const u = await player('u1');
+  await P.potAfterSave(u, 2.5, DAY0, undefined, C);
+  await P.potAfterSave(await player('u2', 'Bob'), 1.5, DAY0, undefined, C);
+  assert.equal(raw('pot:bets:' + DAY0), '4000000000');
+  const gone = exp.get(`plinko:pot:bets:${DAY0}`) - Date.now();                    // the count of a day goes away after 9 days
+  assert.ok(gone > 8 * 86400e3 && gone <= 9 * 86400e3, String(gone));
+  await P.potAfterSave(u, 30, DAY0, undefined, C);                                 // the limit for one account is 20: 17.5 more count
+  assert.equal(raw('pot:bets:' + DAY0), '21500000000');
+});
+
+test('pace: the server works out the pace from the last 7 days and keeps it for 10 minutes', async () => {
+  const cfg = { ...C, least: 10 };
+  await P.potSwitch(true, cfg);
+  for (let d = 1; d <= 7; d++) await kv('SET', 'pot:bets:' + dayBefore(d), G(20));
+  await kv('SET', 'pot:bets:' + dayBefore(8), G(5000));                            // 8 days ago: too old to count
+  await P.potAfterSave(await player('u1'), 10, DAY0, undefined, cfg);              // at 12:00 UTC: 150 evenings in 7.5 days
+  assert.deepEqual(JSON.parse(raw('pot:pace')), { k: 70, t: T0 });
+  await kv('INCRBY', 'pot:bets:' + DAY0, G(750));                                  // much more play
+  T += 599e3;
+  await P.potAfterSave(await player('u2', 'Bob'), 1, DAY0, undefined, cfg);
+  assert.deepEqual(JSON.parse(raw('pot:pace')), { k: 70, t: T0 });                 // the 10 minutes are not over: the same pace
+  T += 2e3;
+  await P.potAfterSave(await player('u3', 'Cy'), 1, DAY0, undefined, cfg);
+  const p = JSON.parse(raw('pot:pace'));
+  assert.equal(p.t, T0 + 601e3);
+  near(p.k, 3.5 * (140 + 10 + 750 + 1 + 1) / (7 + (12 * 3600 + 601) / 86400), 1e-6);
+});
+
+test('pace: the draw uses the pace', async () => {
+  const cfg = { ...C, least: 10 };
+  P.seam.roll = () => (P.chance(5, 10) + P.chance(5, 70)) / 2;                     // this roll wins at a pace of 10 and not at 70
+  await P.potSwitch(true, cfg);
+  for (let d = 1; d <= 7; d++) await kv('SET', 'pot:bets:' + dayBefore(d), G(20));
+  await kv('SET', 'pot:bets:' + DAY0, G(5));                                       // with the save below: 150 in 7.5 days, a pace of 70
+  assert.deepEqual(await P.potAfterSave(await player('u1'), 5, DAY0, undefined, cfg), { amt: 1.05 });
+  db.clear(); exp.clear();
+  await P.potSwitch(true, cfg);                                                    // a new game with no play: the pace is the least, 10
+  assert.equal((await P.potAfterSave(await player('u1'), 5, DAY0, undefined, cfg)).won.id, 1);
+});
+
+test('pace: a record that is not correct is worked out again', async () => {
+  const cfg = { ...C, least: 10 };
+  await P.potSwitch(true, cfg);
+  const u = await player('u1');
+  for (const bad of ['{bad', '7', `{"k":0,"t":${T0}}`, `{"k":"50","t":${T0}}`, `{"k":-5,"t":${T0}}`, '{"k":50}', JSON.stringify({ k: 50, t: T0 + 3600e3 }), JSON.stringify({ k: 50, t: T0 - 601e3 })]) {
+    await kv('SET', 'pot:pace', bad);
+    await P.potAfterSave(u, 0.1, DAY0, undefined, cfg);
+    assert.deepEqual(JSON.parse(raw('pot:pace')), { k: 10, t: T0 }, bad);
+  }
+  await kv('SET', 'pot:pace', JSON.stringify({ k: 50, t: T0 - 599e3 }));           // a correct record of less than 10 minutes ago stays
+  await P.potAfterSave(u, 0.1, DAY0, undefined, cfg);
+  assert.deepEqual(JSON.parse(raw('pot:pace')), { k: 50, t: T0 - 599e3 });
+  assert.equal((await P.potStatus(cfg)).pace, 50);                                 // the site owner sees the pace
 });
 
 test('play: no evening out is made or lost', async () => {
@@ -403,6 +484,8 @@ test('save: with the pot on, new bets add to the pot', async () => {
   assert.deepEqual([side.ep, side.t, side.day], [T0, T0 + 4000, DAY0]);
   near(side.base, 1.5);
   near(side.used, 0.5);
+  assert.equal(raw('pot:bets:' + DAY0), '500000000');
+  assert.deepEqual(JSON.parse(raw('pot:pace')), { k: P.POT.least, t: T0 + 4000 });
   T += 4000;
   assert.deepEqual((await put(p, 2, 150)).body, { rev: 3 });               // no new bets: the answer has no pot
 });
@@ -571,7 +654,7 @@ test('owner route: only the owner can change the pot', async () => {
   assert.deepEqual([...db.keys()].filter(k => k.includes('pot')), []);
 
   let r = await call(adminApi, { method: 'POST', sid: o.sid, body: { pot: 'on' } });
-  assert.deepEqual([r.status, r.body], [200, { pot: { on: true, amt: P.POT.floor, seq: 0, wins: [], bar: [] } }]);
+  assert.deepEqual([r.status, r.body], [200, { pot: { on: true, amt: P.POT.floor, seq: 0, wins: [], bar: [], pace: P.POT.least } }]);
   r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: 'U1@example.com', on: true } });
   assert.deepEqual(r.body.pot.bar, ['u1@example.com']);
   r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: 'nobody@example.com', on: true } });
