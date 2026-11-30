@@ -128,17 +128,22 @@ node --test dev/pot.test.mjs
 - The pot rides on the save. At each save, the server works out the bets of the account since its last save, adds one cent of each dollar to the pot and draws the win. The answer to the save carries the pot. A read-only route gives the pot to a guest and to a player who does not play. A guest sees the pot but cannot win it.
 - Chips cost nothing, so a player can push Re-buy all day and bet the maximum. A faked save gives the same result. A cap stops both: the server counts only so much betting for one account in one second and in one day. The site owner can bar an account from the pot.
 - Not picked now: the server deals the balls in racks of 25. It stops a faked save at one call for each rack, but the server must then own the balance. It is the way to go if chips become scarce.
+- The server counts up to 2.5 evenings out of bets for one account in one day (UTC), and up to 1 evening out in one second. With a buy-in of $100, the first $250 of bets each day count: 250 balls with the default bet, about 2 minutes of auto.
+- Why: a player who plays each day then counts 17.5 evenings out in a week, less than two times the least. So that player alone does not make the pace slower, and the other players keep the same chance. In a simulation of 3,000 weeks with the code of the server, 3 friends with 2 visits in a week in all win a pot about each 23 days, and about each 25 days when one more player plays 20 minutes of auto each day. A faked save or an auto clicker counts the same as that player.
+- The cost: bets above the limit do not count, about 4 of each 10 evenings out of bets in the simulations. So a quiet game has fewer pots than with a high limit: the 3 friends alone win a pot about each 23 days, not 15.
+- Not picked: 5 evenings out (17 days for the friends alone, 31 with the daily player), 10 (15 and 57 days) and 20 (15 and 98 days: the daily player takes almost all pots).
+- The limit of 1 evening out each second only stops a burst. Fast auto with the default bet is 0.06 evenings out each second.
 - A pot is won about two times each week. The server sets the odds from the counted bets of the last 7 days: when players bet more, one win needs more bets. So the rhythm stays the same when the number of players changes.
 - Not picked: about one win each day (a busy game gets 7 small wins in a week), about one win each week (half as many wins), and fixed odds of one win for each 200 evenings out of bets (a quiet game can wait months for a win).
 - One win needs 10 evenings out of bets or more, as an average. So a very quiet game has fewer wins than two in a week. This least has an effect only when the bets of a week are less than two times the least.
-- Why: when almost no one plays (2 visits in a week), a pot is won about each 15 days, and one win comes for each 4.2 visits. So the plate does not stay the same for long, and a win is still special. These numbers come from a simulation of 300 weeks with the code of the server, with about 2.5 evenings out of bets in a visit.
+- Why: when almost no one plays (2 visits in a week), a pot is won about each 15 days, and one win comes for each 4.2 visits (with the first day limit of 20 evenings out; the day limit of 2.5 makes it about each 23 days). So the plate does not stay the same for long, and a win is still special. These numbers come from a simulation of 300 weeks with the code of the server, with about 2.5 evenings out of bets in a visit.
 - Not picked: 5 evenings out (a pot about each 8 days, but almost one visit in two wins, and the house pays back $19 of each $100 bet: two times as much), 20 (a pot about each 30 days) and 40 (a pot about each 68 days: the plate stays the same for two months, and that tells a visitor that no one plays). At 60 visits in a week, all four values give the same 2.1 wins in a week.
 - After a win the pot starts again at one evening out. The house pays this floor.
 - Why: the most probable case is that almost no one plays. With a floor of one evening out, the pot is worth a look when one player is alone. With no house money, the pot of a quiet game is some cents.
-- The cost: in a quiet game the players get back more than they bet (about $10 of each $100 bet, and the board takes $1.06). Chips cost nothing, so this is accepted.
+- The cost: in a quiet game the players get back more than they bet (about $6.50 of each $100 bet with the day limit of 2.5 evenings out, and the board takes $1.06). Chips cost nothing, so this is accepted.
 - Not picked: a quarter of an evening, a tenth of an evening, and no house money (one fifth of each pot stays for the next win).
 - A choice for the pot must work when almost no one plays. Do not pick an option because it is good with many players.
-- Open: the amount of the caps, the look of a win, the card of the pot, the control on the admin page, and the win that goes to the balance.
+- Open: the look of a win, the card of the pot, the control on the admin page, and the win that goes to the balance.
 
 ### The server part of the pot
 
@@ -152,8 +157,8 @@ node --test dev/pot.test.mjs
 - The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
 - The pace is the counted bets that one win needs, as an average. The server adds the counted bets of all accounts to a count for each day (UTC). The pace is the bets of 3.5 days at the rate of the last 7 days. The server keeps the pace for 10 minutes, then works it out again.
 - A player who bets much makes the pace slower with those bets. So the game still has about two wins in a week, and that player gets a share of them, not more wins.
-- A simulation of 300 weeks with the code of the server: 20 evenings out of bets in a week give 1.75 wins in a week, 150 give 2.1, and 1,000 give 2.0 with an average win of 6 evenings out. 5 evenings out in a week give one win in 2 weeks. A new pot has no play before it, so its first week has 3 to 7 wins.
-- The amounts are in `POT` in `lib/pot.js`. One cent of each dollar, 3.5 days between wins, the floor of 1 evening out and the least pace of 10 evenings out are decided. The limits for one account are first values, not decided: 1 evening out for each second and 20 for each day.
+- A simulation of 3,000 weeks with the code of the server and the day limit: 20 evenings out of bets in a week give 1.2 wins in a week, 150 give 2.0, and 1,000 give 2.0 with an average win of 3.9 evenings out. 5 evenings out in a week give one win in about 3 weeks. About 4 of each 10 evenings out of bets are above the day limit and do not count. A new pot has no play before it, so the first week of a busy game has 5 or 6 wins.
+- The amounts are in `POT` in `lib/pot.js`. All amounts are decided: one cent of each dollar, 3.5 days between wins, the floor of 1 evening out, the least pace of 10 evenings out, and for one account 1 evening out for each second and 2.5 for each day. A test checks that one player at the day limit each day does not change the pace.
 - The tests use the in-memory database of the dev server, which has the same commands as Redis. They do not show that the code works with the real database. Do that check before the pot goes on.
 
 ### The plate of the pot

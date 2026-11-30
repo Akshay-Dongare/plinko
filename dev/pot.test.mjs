@@ -185,6 +185,11 @@ test('paceFrom: the aim and the least', () => {
   near(P.paceFrom([G(1)], midnight, { aim: 3.5, least: 0.1 }), 0.5);       // 1 evening in the 7 days
 });
 
+test('the amounts of the game: one player at the day limit each day does not make the pot slower', () => {
+  const days = [G(0), ...Array(7).fill(G(P.POT.day))], midnight = Date.UTC(2026, 10, 29);
+  assert.equal(P.paceFrom(days, midnight), P.POT.least);                   // the pace stays at the least: the README has why
+});
+
 test('roll: the real dice give numbers from 0 up to 1', () => {
   const v = Array.from({ length: 2000 }, realRoll);
   assert.ok(v.every(x => x >= 0 && x < 1));
