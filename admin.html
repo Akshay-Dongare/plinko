@@ -93,11 +93,12 @@ const day=v=>v?new Date(v).toLocaleDateString('en-US',{day:'numeric',month:'shor
 const when=v=>v?new Date(v).toLocaleString('en-US',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Unknown';
 let P=[],view='tiles',open=null;
 
+// what the board paid back leaves out the wins of the pot: they are in the net, but the board did not pay them
 function stats(p){
   const real=p.log.filter(x=>!x.legacy);
-  const net=p.log.reduce((a,x)=>a+x.net,0),wag=real.reduce((a,x)=>a+x.wag,0),back=real.reduce((a,x)=>a+x.wag+x.net,0);
+  const net=p.log.reduce((a,x)=>a+x.net,0),wag=real.reduce((a,x)=>a+x.wag,0),back=real.reduce((a,x)=>a+x.wag+x.net-(x.pot||0),0);
   const sessions=p.log.reduce((a,x)=>a+(x.legacy?x.n:1),0),balls=real.reduce((a,x)=>a+x.balls,0)+p.dropped;
-  const u=x=>x.unit>0?x.unit:100,ev=p.log.reduce((a,x)=>a+x.net/u(x),0),wagE=real.reduce((a,x)=>a+x.wag/u(x),0),backE=real.reduce((a,x)=>a+(x.wag+x.net)/u(x),0);
+  const u=x=>x.unit>0?x.unit:100,ev=p.log.reduce((a,x)=>a+x.net/u(x),0),wagE=real.reduce((a,x)=>a+x.wag/u(x),0),backE=real.reduce((a,x)=>a+(x.wag+x.net-(x.pot||0))/u(x),0);
   return{net,wag,back,sessions,balls,ev,wagE,backE};
 }
 function render(){

@@ -505,18 +505,18 @@ const r2=v=>Math.round(v*100)/100;
 const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296};
 let holding=null,holdT=0,ptrDown=false,spaceTaken=false,navKeys=false;
 document.addEventListener('pointerdown',()=>{navKeys=false},true);
-const DEF={balance:0,boughtIn:0,buyins:0,pending:0,unit:0,scale:100,bet:1,rows:8,risk:'medium',tab:'manual',mode:'manual',dropped:0,wagered:0,best:0,hist:[],muted:false,music:true,exp:0,started:null,log:[],potIds:[],auto:{n:50,fast:false,loss:25,win:25}};
+const DEF={balance:0,boughtIn:0,buyins:0,pending:0,unit:0,scale:100,bet:1,rows:8,risk:'medium',tab:'manual',mode:'manual',dropped:0,wagered:0,best:0,hist:[],muted:false,music:true,exp:0,started:null,log:[],potIds:[],potIn:0,auto:{n:50,fast:false,loss:25,win:25}};
 let S={...DEF,hist:[],log:[],potIds:[]};
 
 function load(d){
   const num=(v,f)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:f;
   d=d&&typeof d==='object'?d:{};
   S={...DEF,hist:[],log:[],potIds:[]};
-  for(const k of ['balance','boughtIn','buyins','pending','unit','bet','dropped','wagered','best'])S[k]=Math.max(0,num(d[k],DEF[k]));
+  for(const k of ['balance','boughtIn','buyins','pending','unit','bet','dropped','wagered','best','potIn'])S[k]=Math.max(0,num(d[k],DEF[k]));
   if(S.buyins>0&&!S.unit)S.unit=100;S.scale=num(d.scale,100)>0?num(d.scale,100):100;
   S.exp=num(d.exp,0);S.started=typeof d.started==='string'?d.started:null;
   const N=v=>Number.isFinite(+v)?+v:0,T=v=>typeof v==='string'&&!isNaN(Date.parse(v))?v:null;
-  S.log=Array.isArray(d.log)?d.log.filter(x=>x&&typeof x==='object').slice(-500).map(x=>({start:T(x.start),end:T(x.end),in:N(x.in),out:N(x.out),net:N(x.net),wag:N(x.wag),balls:N(x.balls),best:N(x.best),exp:x.exp==null?null:N(x.exp),legacy:x.legacy===true,n:N(x.n)||1,unit:N(x.unit)>0?N(x.unit):100})):[];
+  S.log=Array.isArray(d.log)?d.log.filter(x=>x&&typeof x==='object').slice(-500).map(x=>({start:T(x.start),end:T(x.end),in:N(x.in),out:N(x.out),net:N(x.net),wag:N(x.wag),balls:N(x.balls),best:N(x.best),exp:x.exp==null?null:N(x.exp),legacy:x.legacy===true,n:N(x.n)||1,unit:N(x.unit)>0?N(x.unit):100,...(N(x.pot)>0?{pot:N(x.pot)}:{})})):[];
   if(!S.log.length&&+d.sessions>0)S.log=[{legacy:true,n:+d.sessions,in:N(d.lifeIn),out:N(d.lifeOut),net:r2(N(d.lifeOut)-N(d.lifeIn)),wag:0,balls:0,best:0,exp:null,start:null,end:null}];
   S.rows=ROWS.includes(+d.rows)?+d.rows:8;
   S.risk=RISKS.includes(d.risk)?d.risk:'medium';
@@ -875,7 +875,7 @@ function potNext(){
 $('wcol').onclick=()=>{
   const w=potWin;if(!w)return;
   const from=$('wamt').getBoundingClientRect();potWin=null;$('wveil').hidden=true;
-  if(!S.potIds.includes(w.id)){audio();S.balance=r2(S.balance+w.amt);S.potIds=[...S.potIds,w.id].slice(-20);save();ui();coinSound();coins(from);if(me)push()}
+  if(!S.potIds.includes(w.id)){audio();S.balance=r2(S.balance+w.amt);S.potIn=r2(S.potIn+w.amt);S.potIds=[...S.potIds,w.id].slice(-20);save();ui();coinSound();coins(from);if(me)push()}
   (S.buyins?$('go'):$('buy')).focus({preventScroll:true});
 };
 // coins fly from the ticket to the balance: the one in the bottom bar of a phone, or the one in the wallet
@@ -903,7 +903,7 @@ function holdStart(src){
 function holdStop(){if(!holding)return;holding=null;clearTimeout(holdT);$('go').classList.remove('held')}
 function setTab(t){S.tab=t;if(t!=='stats')S.mode=t;save();ui()}
 $('buy').onclick=()=>{audio();if(!S.buyins){S.started=new Date().toISOString();S.exp=0;S.unit=stake()}S.buyins++;S.boughtIn=r2(S.boughtIn+S.unit);S.balance=r2(S.balance+S.unit);coinSound();save();ui()};
-function entry(x){return{start:x.started,end:new Date().toISOString(),in:x.boughtIn,out:r2(x.balance+x.pending),net:r2(x.balance+x.pending-x.boughtIn),wag:x.wagered,balls:x.dropped,best:x.best,exp:r2(x.exp),legacy:false,n:1,unit:x.unit||100}}
+function entry(x){return{start:x.started,end:new Date().toISOString(),in:x.boughtIn,out:r2(x.balance+x.pending),net:r2(x.balance+x.pending-x.boughtIn),wag:x.wagered,balls:x.dropped,best:x.best,exp:r2(x.exp),legacy:false,n:1,unit:x.unit||100,...(x.potIn>0?{pot:r2(x.potIn)}:{})}}
 function autoUI(){
   seg('acnt',[10,50,100,0],S.auto.n,v=>v?v:'No limit',v=>{S.auto.n=+v;save();ui()},AUTO.on);
   seg('aspd',['steady','fast'],S.auto.fast?'fast':'steady',v=>v==='fast'?'Fast':'Normal',v=>{S.auto.fast=v==='fast';save();ui()},AUTO.on);
@@ -912,10 +912,11 @@ function autoUI(){
   const amt=v=>Number.isInteger(v)?whole(v):money(v);
   $('advsum').textContent=[S.auto.fast?'Fast':'Normal',S.auto.loss?`stop at \u2212${amt(S.auto.loss)}`:'',S.auto.win?`stop at +${amt(S.auto.win)}`:''].filter(Boolean).join(', ');
 }
+// "back" is what the board paid back: a win of the pot is in the net, but the board did not pay it
 function totals(){
   const L=S.log,real=L.filter(x=>!x.legacy);
   const n=L.reduce((a,x)=>a+(x.legacy?x.n:1),0),net=r2(L.reduce((a,x)=>a+x.net,0));
-  const wag=r2(real.reduce((a,x)=>a+x.wag,0)),back=r2(real.reduce((a,x)=>a+x.wag+x.net,0)),exp=r2(real.reduce((a,x)=>a+(x.exp||0),0)),rnet=r2(real.reduce((a,x)=>a+x.net,0)),ev=real.reduce((a,x)=>a+x.net/(x.unit||100),0);
+  const wag=r2(real.reduce((a,x)=>a+x.wag,0)),back=r2(real.reduce((a,x)=>a+x.wag+x.net-(x.pot||0),0)),exp=r2(real.reduce((a,x)=>a+(x.exp||0),0)),rnet=r2(real.reduce((a,x)=>a+x.net,0)),ev=real.reduce((a,x)=>a+x.net/(x.unit||100),0);
   return{n,net,wag,back,exp,real,rnet,ev};
 }
 function sumLines(t){
@@ -983,7 +984,7 @@ function cashOut(){
   audio();
   const e=entry(S),t={out:e.out,inn:e.in,balls:e.balls,wag:e.wag,best:e.best,net:e.net,exp:e.exp,unit:e.unit};
   S.log.push(e);S.log=S.log.slice(-500);
-  Object.assign(S,{balance:0,boughtIn:0,buyins:0,pending:0,unit:0,dropped:0,wagered:0,best:0,hist:[],exp:0,started:null});
+  Object.assign(S,{balance:0,boughtIn:0,buyins:0,pending:0,unit:0,dropped:0,wagered:0,best:0,hist:[],exp:0,started:null,potIn:0});
   save();ui();if(me)push();
   const ta=$('tkamt'),tt=money(t.out);ta.textContent=tt;ta.style.fontSize=fitSize(tt,[[11,'27px'],[9,'32px'],[7,'40px']]);
   const r=$('tkres');r.textContent=t.net>0?`You won ${money(t.net)}.`:t.net<0?`You lost ${money(-t.net)}.`:'You did not win or lose money.';
