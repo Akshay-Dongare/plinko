@@ -111,7 +111,7 @@ node --test dev/pot.test.mjs
 - Sessions last 30 days in an HttpOnly cookie. Signing out clears the game from that device.
 - Guest history on a device is merged into the account the first time that device signs in.
 
-## The pot (it is off: a win does not go to the balance yet)
+## The pot (it is off)
 
 - The game gets a shared pot. One cent of each dollar bet goes to the pot. Each ball can win the whole pot, and the chance is in proportion to the bet. All players see a win. Then the pot starts again.
 - Why: chips that cost nothing have no stake. A score that counts what a player has left gives the first place to the player who did not play. With the pot, the cent that a casino keeps goes back to one of the players.
@@ -143,7 +143,10 @@ node --test dev/pot.test.mjs
 - The cost: in a quiet game the players get back more than they bet (about $6.50 of each $100 bet with the day limit of 2.5 evenings out, and the board takes $1.06). Chips cost nothing, so this is accepted.
 - Not picked: a quarter of an evening, a tenth of an evening, and no house money (one fifth of each pot stays for the next win).
 - A choice for the pot must work when almost no one plays. Do not pick an option because it is good with many players.
-- Open: the look of a win, the card of the pot, the control on the admin page, and the win that goes to the balance.
+- The winner gets a ticket, like the cash-out ticket: "You won the pot", the amount and one button, Collect. Auto stops. The win goes to the balance when the player pushes Collect, and coins fly from the ticket to the balance. A win that waits shows as a ticket at the next visit, also on another device.
+- Why: when almost no one plays, a light player wins a pot about each 23 days, so a win must not go by unseen. A look that plays by itself is gone after some seconds. The ticket waits, also for a player who comes back later. A win comes with a save, up to 4 seconds after the balls, so it does not belong to one ball. The ticket does not have to match a ball.
+- Not picked: the plate grows to the middle of the board and turns gold for 3 seconds, confetti and a band across the board for 4 seconds, and a gold flash of the plate for 3 seconds. All three go away while the player looks at something else.
+- Open: what the other players see when a pot is won, the card of the pot, and the control on the admin page.
 
 ### The server part of the pot
 
@@ -152,7 +155,7 @@ node --test dev/pot.test.mjs
 - The limit for the day is a counter in the database, not a value in the record. Many saves at the same instant all read the same record, but the database adds to the counter in one step, so the saves cannot pass the limit. The key of the counter has the email, so an account that is deleted and made again has the same counter.
 - A win takes the pot from the database in one step, and the floor goes in its place. Two wins at the same instant cannot take the same pot.
 - A win waits on the server until the browser of the winner says that it added the amount to the balance. The browser says this in the same save that holds the new balance, so a win is not added two times and is not lost.
-- All players see the first word of the name of a winner, 12 characters at most. A deleted account leaves no name in the list. This is a first choice. The look of a win is open.
+- All players see the first word of the name of a winner, 12 characters at most. A deleted account leaves no name in the list. This is a first choice. What the other players see of a win is open.
 - `GET /api/pot` gives the pot and the last 10 wins to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account, and needs a sign-in.
 - The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
 - The pace is the counted bets that one win needs, as an average. The server adds the counted bets of all accounts to a count for each day (UTC). The pace is the bets of 3.5 days at the rate of the last 7 days. The server keeps the pace for 10 minutes, then works it out again.
@@ -168,6 +171,16 @@ node --test dev/pot.test.mjs
 - A long amount gets a smaller font, so that the plate keeps its width. The free space between the plate and the pegs is 12 px or more on the phones that the tests use (a phone 360 wide has the least). Do not make the plate wider or taller without that check.
 - The page reads `GET /api/pot` at the start and when the page comes back into view. While the pot is on, it reads the pot again each 30 seconds, and each save answer also brings the pot. A pot that is off is read again only at the next start or return to the page.
 - The plate has no player count: a small count tells a visitor that the game is empty. It has no button edge, because pushing it does nothing until the card of the pot is built.
-- The game does not add a win to the balance yet, and does not tell the server about it. The win waits on the server, so it is not lost, but the plate goes back to the floor. Turn the pot on only after that part is built.
+
+### The win ticket
+
+- The page learns of a win from the answer to a save. A win that waits comes from `GET /api/pot?me=1`, which the page reads after a sign-in and when the page comes back into view.
+- The ticket shows when no other card is open: after the sign-in cards, the cash-out ticket and the history. Each win has its own ticket.
+- The amount is the pot times the buy-in of the open session, rounded to the cent (to the rupee in INR). With no open session it is the pot times the buy-in of the account, and the win waits in the balance for the next buy-in.
+- Collect has the focus, and Space does not drop a ball while the ticket is open. The ticket has no close button and does not close with Escape: Collect is the one step.
+- The saved game keeps the ids of the last 20 wins that went to the balance (`potIds`). A win with an id in this list does not go to the balance again, also when the server did not get the message.
+- A save tells the server the ids in `potIds` that this page did not send before (`potAck`), in the same save that holds the balance with those wins. So a save that the server does not take tells the server nothing.
+- When another device saved first, the server refuses the save. The page takes the game of the other device and reads the wins that wait again, so the ticket shows again if the win still waits. Two devices that show the same win add it one time.
+- When the player asks for less motion, the coins do not fly.
 
 Play money only. Nothing here takes or pays out real money.

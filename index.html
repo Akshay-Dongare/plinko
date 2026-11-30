@@ -254,6 +254,9 @@ html.lock{overflow:hidden}
 .pot span{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
 .pot b{display:block;font:400 20px/1.15 Bungee,Rubik,sans-serif;font-size:calc(20px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:350px){.pot{top:8px;left:8px;min-width:78px;padding:5px 9px 6px}.pot b{font-size:calc(16px*var(--k,1))}}
+/* a win of the pot: after Collect, coins fly from the win ticket to the balance */
+#wres,#wev{text-wrap:balance}
+.coin{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b8,#ffc531 55%,#d99a00);box-shadow:0 1px 0 #a87400;z-index:11;pointer-events:none}
 @media(max-width:900px){html,body{height:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}.fig{height:clamp(300px,92vw,64svh)}.con{overflow:visible}.ctl,.cbody{overflow:visible}.foot{position:sticky;bottom:0;border-radius:0 0 18px 18px;box-shadow:0 -8px 16px rgba(40,0,6,.12);z-index:2}.recent .chip:nth-child(n+5){display:none}}
 @media(max-width:480px){.bulbs{display:none}.top{justify-content:space-between}.bulbs+#acct{margin-left:auto}.cab{padding:8px 10px 10px;border-radius:20px}}
 /* phone header: the title gets smaller, so that Account and the two round buttons keep their size */
@@ -389,6 +392,16 @@ html{overflow:hidden;overscroll-behavior:none}
   </div>
 </div>
 
+<div class="veil" id="wveil" hidden>
+  <div class="ticket" role="dialog" aria-modal="true" aria-labelledby="wh" aria-describedby="wamt wres wev">
+    <h2 id="wh">You won the pot</h2>
+    <div class="tkamt" id="wamt"></div>
+    <div class="tkres" id="wres">Your bets won the pot of all players.</div>
+    <div class="tkev" id="wev">Push Collect to add it to your balance.</div>
+    <button class="btn sun big" id="wcol" type="button">Collect</button>
+  </div>
+</div>
+
 <div class="veil" id="authv" hidden>
   <div class="ticket auth" role="dialog" aria-modal="true" aria-labelledby="auh">
     <button class="xbtn" type="button" data-close aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -492,13 +505,13 @@ const r2=v=>Math.round(v*100)/100;
 const rnd=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296};
 let holding=null,holdT=0,ptrDown=false,spaceTaken=false,navKeys=false;
 document.addEventListener('pointerdown',()=>{navKeys=false},true);
-const DEF={balance:0,boughtIn:0,buyins:0,pending:0,unit:0,scale:100,bet:1,rows:8,risk:'medium',tab:'manual',mode:'manual',dropped:0,wagered:0,best:0,hist:[],muted:false,music:true,exp:0,started:null,log:[],auto:{n:50,fast:false,loss:25,win:25}};
-let S={...DEF,hist:[],log:[]};
+const DEF={balance:0,boughtIn:0,buyins:0,pending:0,unit:0,scale:100,bet:1,rows:8,risk:'medium',tab:'manual',mode:'manual',dropped:0,wagered:0,best:0,hist:[],muted:false,music:true,exp:0,started:null,log:[],potIds:[],auto:{n:50,fast:false,loss:25,win:25}};
+let S={...DEF,hist:[],log:[],potIds:[]};
 
 function load(d){
   const num=(v,f)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:f;
   d=d&&typeof d==='object'?d:{};
-  S={...DEF,hist:[],log:[]};
+  S={...DEF,hist:[],log:[],potIds:[]};
   for(const k of ['balance','boughtIn','buyins','pending','unit','bet','dropped','wagered','best'])S[k]=Math.max(0,num(d[k],DEF[k]));
   if(S.buyins>0&&!S.unit)S.unit=100;S.scale=num(d.scale,100)>0?num(d.scale,100):100;
   S.exp=num(d.exp,0);S.started=typeof d.started==='string'?d.started:null;
@@ -513,6 +526,7 @@ function load(d){
   S.auto={n:[10,50,100,0].includes(+a.n)?+a.n:50,fast:a.fast===true,loss:Number.isFinite(+a.loss)&&+a.loss>=0?r2(+a.loss):25,
     win:a.win!=null&&Number.isFinite(+a.win)&&+a.win>=0?r2(+a.win):a.big===false?0:r2(S.scale/4)};   // saves from before the win rule had a 10x rule: on gives the default, off gives 0
   S.hist=Array.isArray(d.hist)?d.hist.map(Number).filter(Number.isFinite).slice(0,14):[];
+  S.potIds=Array.isArray(d.potIds)?d.potIds.filter(i=>Number.isInteger(i)&&i>0).slice(-20):[];   // the last wins of the pot that went to the balance
   S.bet=Math.max(0.01,r2(S.bet));
   S.balance=r2(S.balance+S.pending);S.pending=0;
 }
@@ -825,14 +839,57 @@ let pot=null,potT=0;
 // a long amount gets a smaller font, so that the plate keeps its width and covers no peg. Bungee needs up to 13.2 px for each character at 20 px
 function potUI(){const e=$('pot');if(e.hidden!==!pot)e.hidden=!pot;if(!pot)return;const t=whole(pot.amt*(S.unit||stake()));if(e._t!==t){const b=$('potv');b.textContent=e._t=t;b.style.setProperty('--k',Math.min(1,72/(13.2*t.length)).toFixed(3))}}
 const potSet=p=>{pot=p&&p.on!==false&&Number.isFinite(p.amt)&&p.amt>=0?{amt:p.amt}:null;potUI()};
-async function potLoad(){
+// mine: also read the wins of this account that wait on the server (after a sign-in, and when the page comes back into view)
+async function potLoad(mine){
   clearTimeout(potT);potT=0;
   if(!/^https?:$/.test(location.protocol))return;
-  const r=await api('/api/pot');
-  if(r.ok)potSet(r);
+  const r=await api(mine===true&&me?'/api/pot?me=1':'/api/pot');
+  if(r.ok){potSet(r);if(r.mine&&me)potWins(r.mine)}
   if(pot&&!document.hidden)potT=setTimeout(potLoad,30000);   // a pot that is off is read again at the next start or return to the page
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(potT);potT=0}else potLoad()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(potT);potT=0}else potLoad(true)});
+/* a win of the pot: a ticket, and the win goes to the balance when the player pushes Collect.
+   S.potIds has the ids of the last 20 wins in the balance, so a win does not go to the balance two times.
+   A save tells the server the ids that this page did not send before, in the save that holds the balance with those wins */
+let potQ=[],potWin=null;const potSent=new Set();
+function potWins(list){
+  let n=0;
+  for(const w of Array.isArray(list)?list:[]){
+    if(!w||!Number.isInteger(w.id)||!(w.ev>0))continue;
+    if(S.potIds.includes(w.id)){potSent.delete(w.id);continue}   // in the balance, but the server did not get the message: the next save sends it again
+    if(potWin&&potWin.id===w.id||potQ.some(x=>x.id===w.id))continue;
+    potQ.push({id:w.id,ev:w.ev});n++;
+  }
+  if(n){holdStop();stopAuto('Auto stopped. You won the pot.');potNext()}
+}
+// the next ticket comes when no other card is open
+function potNext(){
+  while(potQ.length&&S.potIds.includes(potQ[0].id))potQ.shift();
+  if(potWin||!potQ.length||gated||[$('veil'),$('authv'),$('sq'),$('wveil')].some(e=>!e.hidden))return;
+  const w=potWin=potQ.shift(),q=CURS[CUR].unit;
+  w.amt=r2(Math.round(w.ev*(S.unit||stake())/q)*q);   // the pot in evenings out, times the buy-in of the open session or of the account
+  const t=money(w.amt),a=$('wamt');a.textContent=t;a.style.fontSize=fitSize(t,[[11,'27px'],[9,'32px'],[7,'40px']]);$('wcol').textContent='Collect '+t;
+  $('wveil').hidden=false;$('wcol').focus({preventScroll:true});
+  cashSound(true);const b=$('bulbs');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');
+}
+$('wcol').onclick=()=>{
+  const w=potWin;if(!w)return;
+  const from=$('wamt').getBoundingClientRect();potWin=null;$('wveil').hidden=true;
+  if(!S.potIds.includes(w.id)){audio();S.balance=r2(S.balance+w.amt);S.potIds=[...S.potIds,w.id].slice(-20);save();ui();coinSound();coins(from);if(me)push()}
+  (S.buyins?$('go'):$('buy')).focus({preventScroll:true});
+};
+// coins fly from the ticket to the balance: the one in the bottom bar of a phone, or the one in the wallet
+function coins(from){
+  const to=[$('fbal'),$('bal')].find(e=>e.offsetParent);
+  if(!to||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const b=to.getBoundingClientRect(),x0=from.left+from.width/2,y0=from.top+from.height/2,x1=b.left+Math.min(b.width/2,40),y1=b.top+b.height/2;
+  for(let i=0;i<8;i++){
+    const c=document.createElement('i'),mx=(x0+x1)/2+(i%2?1:-1)*(12+i*5),my=(y0+y1)/2-30-i*5;   // a small arc over the line
+    c.className='coin';document.body.appendChild(c);
+    c.animate([{transform:`translate(${x0}px,${y0}px) scale(.5)`,opacity:0,easing:'ease-out'},{transform:`translate(${mx}px,${my}px)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x1}px,${y1}px) scale(.6)`,opacity:.9}],{duration:650,delay:i*55,fill:'backwards'}).onfinish=()=>c.remove();
+  }
+  to.animate([{transform:'none',transformOrigin:'0 60%'},{transform:'scale(1.12)',transformOrigin:'0 60%',offset:.5},{transform:'none',transformOrigin:'0 60%'}],{duration:280,delay:650+7*55,easing:'ease-out'});
+}
 function press(){if(AUTO.on)stopAuto();else if(S.mode==='auto')startAuto();else drop(1)}
 /* hold Space or the button: 1 ball now, then 1 ball each HOLD_GAP ms until release */
 const HOLD_WAIT=350,HOLD_GAP=180;
@@ -971,6 +1028,7 @@ for(const t of['pointerup','touchend','click','keydown'])addEventListener(t,wake
    The reload button of the browser and a pull on a phone cannot do this: there the first touch starts the music */
 addEventListener('keydown',e=>{if(S.music&&!e.shiftKey&&!e.altKey&&(e.key==='F5'||(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='r')){e.preventDefault();location.reload()}});
 document.addEventListener('keydown',e=>{
+  if(!$('wveil').hidden)return;   // the win ticket has one step, Collect: the keys of the button only
   if(!$('authv').hidden){if(e.key==='Escape')closeAuth();return}
   if(!$('sq').hidden){if(e.key==='Escape')closeSq();return}
   if(!$('veil').hidden){if(e.key==='Escape')closeTicket();return}
@@ -1031,10 +1089,11 @@ async function push(keep){
   clearTimeout(pushT);pushT=0;
   if(!me||pushing||!dirty)return;
   pushing=true;dirty=false;
-  const r=await api('/api/state',{method:'PUT',body:{state:S,rev},keepalive:keep===true});
+  const ack=S.potIds.filter(i=>!potSent.has(i));   // the wins in this balance that this page did not tell the server of
+  const r=await api('/api/state',{method:'PUT',body:{state:S,rev,...(ack.length?{potAck:ack}:{})},keepalive:keep===true});
   pushing=false;
-  if(r.ok){rev=r.rev;if(r.pot)potSet(r.pot)}
-  else if(r.status===409){rev=r.rev;if(r.state)adopt(r.state);else dirty=true}
+  if(r.ok){rev=r.rev;for(const i of ack)potSent.add(i);if(r.pot){potSet(r.pot);if(r.pot.won)potWins([r.pot.won])}}
+  else if(r.status===409){rev=r.rev;if(r.state){adopt(r.state);idle().then(()=>potLoad(true))}else dirty=true}   // the game of the other device may not have a win that this page added
   else if(r.status===401){me=null;acctUI();return}
   else{dirty=true;pushT=setTimeout(push,8000);return}
   meta({owner:me.email,rev,dirty});
@@ -1108,7 +1167,7 @@ async function signedIn(user,created){
   if(gated){setGate(false);balls=balls.filter(b=>!b.demo)}
   await syncIn();
   CUR=me.cur||(hasHist()?'USD':guessCur());settle();
-  offerPk=true;onboard();
+  offerPk=true;onboard();potLoad(true);
 }
 /* one-time cards after sign-in, in this order: name, buy-in, passkey offer */
 function onboard(){
@@ -1202,7 +1261,7 @@ async function addPasskey(e){
   }catch(err){busy(btn,false);amsg(err&&err.name==='InvalidStateError'?'This device already has a passkey for your account.':err&&err.name==='NotAllowedError'?'The passkey was not added.':(err&&err.message)||'The passkey was not added. Do the step again.')}
 }
 $('pkadd1').onclick=addPasskey;$('pkadd2').onclick=addPasskey;$('pkadd3').onclick=addPasskey;
-function toGuest(){stopAuto();me=null;needName=needStake=offerPk=false;$('authv').classList.remove('must');CUR=guessCur();P1.set(CUR,0,false);rev=0;dirty=false;clearTimeout(pushT);try{localStorage.removeItem('plinko-sync')}catch(e){}
+function toGuest(){stopAuto();potQ=[];potWin=null;potSent.clear();$('wveil').hidden=true;me=null;needName=needStake=offerPk=false;$('authv').classList.remove('must');CUR=guessCur();P1.set(CUR,0,false);rev=0;dirty=false;clearTimeout(pushT);try{localStorage.removeItem('plinko-sync')}catch(e){}
   balls=[];flashes=[];floats=[];later=null;load({muted:S.muted,music:S.music});saveLocal();geom();draw();ui();acctUI();closeAuth();if(canGate)setGate(true)}
 $('aout').onclick=async()=>{if(dirty){clearTimeout(pushT);await push()}await api('/api/auth?op=logout',{method:'POST',body:{}});toGuest()};
 $('adel').onclick=async e=>{
@@ -1220,7 +1279,7 @@ async function initAccount(){
   if(!r.ok||!('user' in r)||!r.ready||!r.ready.db){canGate=false;if(gated)setGate(false),$('authv').hidden=true;return guest()}
   $('acct').hidden=false;canGate=!!r.ready.email;
   try{localStorage.setItem('plinko-gate',canGate?'1':'0')}catch(e){}
-  if(r.user){me=r.user;acctUI();if(gated){setGate(false);$('authv').hidden=true;balls=balls.filter(b=>!b.demo)}await syncIn();CUR=me.cur||(hasHist()?'USD':guessCur());settle();onboard()}
+  if(r.user){me=r.user;acctUI();if(gated){setGate(false);$('authv').hidden=true;balls=balls.filter(b=>!b.demo)}await syncIn();CUR=me.cur||(hasHist()?'USD':guessCur());settle();onboard();potLoad(true)}
   else if(canGate){
     if(visitor()&&guestLeft()){guest();pendResume()}
     else if(!gated)setGate(true);
@@ -1229,10 +1288,10 @@ async function initAccount(){
 }
 
 /* cards: lock the page behind an open card, and keep the card in the visible area when the on-screen keyboard is open */
-const layers=[$('veil'),$('authv'),$('sq')],vv=window.visualViewport;
+const layers=[$('veil'),$('authv'),$('sq'),$('wveil')],vv=window.visualViewport;
 let lockY=0;
 const lockPage=()=>{const on=layers.some(e=>!e.hidden),h=document.documentElement;if(on===h.classList.contains('lock'))return;if(on)lockY=scrollY;h.classList.toggle('lock',on);if(!on)scrollTo(0,lockY)};   // iOS can scroll the page to show a field: go back to the same place
-for(const e of layers)new MutationObserver(lockPage).observe(e,{attributes:true,attributeFilter:['hidden']});
+for(const e of layers)new MutationObserver(()=>{lockPage();potNext()}).observe(e,{attributes:true,attributeFilter:['hidden']});   // a win ticket waits for the other cards
 function fitCards(){
   const h=document.documentElement,zoom=vv.scale>1.01,top=zoom?0:Math.max(0,vv.offsetTop),bot=zoom?0:h.clientHeight-vv.offsetTop-vv.height;
   // a visible area more than 120px shorter than the page is a keyboard: iOS puts a bar of form controls, about 56px high, above it
