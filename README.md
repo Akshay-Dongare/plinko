@@ -182,6 +182,6 @@ node --test dev/pot.test.mjs
 - A save tells the server the ids in `potIds` that this page did not send before (`potAck`), in the same save that holds the balance with those wins. So a save that the server does not take tells the server nothing.
 - When another device saved first, the server refuses the save. The page takes the game of the other device and reads the wins that wait again, so the ticket shows again if the win still waits. Two devices that show the same win add it one time.
 - When the player asks for less motion, the coins do not fly.
-- A win of the pot is not part of what the board paid back. The open session keeps its pot wins in `potIn`, and the cash-out record keeps them in `pot`. The percent in the history and the two percents on the admin page leave them out. The net and the result of a session include them, because the wins are money of the player.
+- A win of the pot is not part of what the board paid back. The open session keeps its pot wins in `potIn`, and the cash-out record keeps them in `pot`. The percent in the history and the two percents on the admin page leave them out. The net and the result of a session include them, because the wins are money of the player. The history and the admin page round the bets and the paid-back sum to cents before they divide, so the percent of a player is the same on both pages.
 
 Play money only. Nothing here takes or pays out real money.
