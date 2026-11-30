@@ -94,8 +94,11 @@ const when=v=>v?new Date(v).toLocaleString('en-US',{day:'numeric',month:'short',
 let P=[],view='tiles',open=null;
 
 const r2=v=>Math.round(v*100)/100;
+// a percent with one decimal, the same as in the history of the player: it rounds to millionths first, so the noise of a division
+// cannot move a tie, and then it rounds the tie up (66.25% is 66.3%)
+const pct=(a,b)=>(Math.round(Math.round(a/b*1e8)/1e5)/10).toFixed(1);
 // what the board paid back leaves out the wins of the pot: they are in the net, but the board did not pay them.
-// The two sums round to cents as in the history of the player, so a percent on a step of 0.05 shows the same on both pages
+// The two sums round to cents, as in the history of the player
 function stats(p){
   const real=p.log.filter(x=>!x.legacy);
   const net=p.log.reduce((a,x)=>a+x.net,0),wag=r2(real.reduce((a,x)=>a+x.wag,0)),back=r2(real.reduce((a,x)=>a+x.wag+x.net-(x.pot||0),0));
@@ -111,7 +114,7 @@ function render(){
     <button class="tile" id="ptile" aria-haspopup="dialog"><small>Players</small><b>${P.length}</b><small>Push to see each player</small></button>
     <div class="sum">
       <p>All players' cash-outs: <b class="${clsE(ev)}">${evs(ev)}</b>${ev<-0.05?' (the house won)':''}. One evening out is the buy-in of the player.</p>
-      <p>The board paid back <b>${wag?(back/wag*100).toFixed(1)+'%':'n/a'}</b> of all bets. Over time, the board pays back approximately 99%.</p>
+      <p>The board paid back <b>${wag?pct(back,wag)+'%':'n/a'}</b> of all bets. Over time, the board pays back approximately 99%.</p>
       <p><b>${balls.toLocaleString('en-US')}</b> balls dropped. <b>${joined}</b> joined in the last 7 days. <b>${active}</b> played in the last 24 hours.</p>
     </div></div>`;
   $('ptile').onclick=openSq;
@@ -132,7 +135,7 @@ function body(){
         <div><span>Joined</span><b>${esc(day(p.created))}</b></div><div><span>Last played</span><b>${esc(when(p.lastSeen))}</b></div>
         <div><span>Buy-in (one evening out)</span><b>${p.buyin?money(p.buyin,p.cur):'Not set'}</b></div><div><span>Net in evenings out</span><b class="${clsE(s.ev)}">${evs(s.ev)}</b></div>
         <div><span>Balance now</span><b>${money(p.balance,p.cur)}</b></div><div><span>Passkeys</span><b>${p.passkeys}</b></div>
-        <div><span>Sessions</span><b>${s.sessions}</b></div><div><span>Paid back</span><b>${s.wag?(s.back/s.wag*100).toFixed(1)+'%':'n/a'}</b></div>
+        <div><span>Sessions</span><b>${s.sessions}</b></div><div><span>Paid back</span><b>${s.wag?pct(s.back,s.wag)+'%':'n/a'}</b></div>
       </div>
       ${log.length?'<div class="grid">'+log.map(x=>`<div class="st ${cls(x.net)}"><span>${x.legacy?'Earlier':'#'+x.i+' · '+esc(day(x.end))}</span><b${fit(signed(x.net,p.cur))}>${signed(x.net,p.cur)}</b><span>${x.legacy?x.n+' session'+(x.n>1?'s':''):x.balls+' ball'+(x.balls===1?'':'s')}</span></div>`).join('')+'</div>':'<p class="msg">No cash-outs yet.</p>'}`;
     $('back').onclick=()=>{open=null;body()};
