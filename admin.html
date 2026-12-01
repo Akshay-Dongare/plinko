@@ -121,7 +121,8 @@ function render(){
   $('ptile').onclick=openSq;
 }
 function seg(){
-  $('sqv').hidden=!!open;
+  // open is the index of the player whose card is open, or null for the list. The first player has index 0
+  $('sqv').hidden=open!==null;
   $('sqv').innerHTML=['tiles','pie'].map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===view}">${v==='tiles'?'Players':'Pie'}</button>`).join('');
   $('sqv').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;body()}};
 }
