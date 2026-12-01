@@ -249,7 +249,7 @@ html.lock{overflow:hidden}
 @keyframes pop2{from{transform:translateY(-8px) scale(.7);opacity:0}}
 /* the pot: a plate in the top left corner of the board, across from the last hits. It shows only while the pot is on.
    It has no button edge: pushing it does nothing yet */
-.pot{position:absolute;top:12px;left:12px;min-width:96px;min-height:44px;border-radius:12px;background:var(--ink);color:#fff;padding:7px 12px 8px;font:500 11px/1.25 Rubik,sans-serif;pointer-events:none;transition:opacity .2s ease-out}
+.pot{position:absolute;top:12px;left:12px;min-width:96px;min-height:44px;border-radius:12px;background:var(--ink);color:#fff;padding:7px 12px 8px;font:500 11px/1.25 Rubik,sans-serif;border:0;text-align:left;cursor:pointer;box-shadow:inset 0 -4px 0 #000;transition:opacity .2s ease-out}
 @starting-style{.pot{opacity:0}}
 .pot span{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
 .pot b{display:block;font:400 20px/1.15 Bungee,Rubik,sans-serif;font-size:calc(20px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -261,6 +261,20 @@ html.lock{overflow:hidden}
 .band span{display:block;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
 .band b{display:block;font:400 34px/1.1 Bungee,Rubik,sans-serif;font-size:calc(34px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* the card of the pot: it grows out of the plate into a square, as the history grows out of the Total net tile, and keeps the colors of the plate */
+.pc{position:fixed;z-index:20;background:var(--ink);color:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(40,0,6,.45);display:flex;flex-direction:column;overflow:hidden;font:500 14px/1.45 Rubik,sans-serif;transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease}
+.pc[hidden]{display:none}
+.pchead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.pchead span,.pcbody h3{display:block;margin:0;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--sun)}
+.pchead b{display:block;font:400 34px/1.1 Bungee,Rubik,sans-serif;font-size:calc(34px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+.pcx{flex:none;min-height:44px;border:2px solid rgba(255,255,255,.3);background:transparent;border-radius:12px;padding:0 14px;font:600 15px Rubik,sans-serif;cursor:pointer;color:#fff}
+.pcbody{flex:1;overflow:auto;padding:0 16px 16px}
+.pcbody ul{margin:0;padding:0 0 0 18px;display:grid;gap:6px;text-wrap:pretty}
+.pcbody h3{margin:12px 0 8px}
+.pcwins{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.pcwins li{width:64px;aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center;font:400 14px/1.1 Bungee,Rubik,sans-serif;font-size:calc(14px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+.pcwins[hidden],.pcbody p[hidden]{display:none}
+.pcbody p{margin:0}
 /* a win of the pot: after Collect, coins fly from the win ticket to the balance */
 #wres,#wev{text-wrap:balance}
 .coin{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b8,#ffc531 55%,#d99a00);box-shadow:0 1px 0 #a87400;z-index:11;pointer-events:none}
@@ -295,7 +309,7 @@ html{overflow:hidden;overscroll-behavior:none}
    Before that first focus the page starts behind the status bar: the top padding keeps the game at the same place in the two states */
 @media(max-width:900px) and (min-height:540px) and (display-mode:standalone){html,body{height:100lvh;overflow:hidden}
 .app{padding-top:calc(var(--sat) + 16px)}.fig{height:clamp(200px,min(92vw,100dvh - 392px - var(--sat) - max(14px,var(--sab))),64svh)}}
-@media(prefers-reduced-motion:reduce){.pot,.band{transition:none}.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq{transition:none}.ticket{animation:none}}
+@media(prefers-reduced-motion:reduce){.pot,.band{transition:none}.recent .chip.pop{animation:none}.bulbs.flash i{animation:none}.sq,.pc{transition:none}.ticket{animation:none}}
 </style>
 </head>
 <body>
@@ -308,7 +322,7 @@ html{overflow:hidden;overscroll-behavior:none}
       <button class="snd ico" id="mus" type="button" aria-label="Music" aria-pressed="true" title="Stop the music"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="n"><path d="M9 18V6l10-2.4v12"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="16.5" cy="15.6" r="2.6" fill="currentColor"/></g><path class="x" d="M4 3.5l16 17"/></svg><span class="bl">Music</span></button>
       <button class="snd ico" id="snd" type="button" aria-label="Mute" aria-pressed="false" title="Mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="M16 9.5l5 5m0-5-5 5"/></svg><span class="bl">Sounds</span></button>
     </div>
-    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><div class="pot" id="pot" hidden><span>The pot</span><b id="potv"></b></div><div class="recent" id="recent" aria-label="Last hits"></div><div class="band" id="band" hidden><span>A player won the pot</span><b id="bandv"></b></div><p class="sr" id="bandsr" role="status"></p></div>
+    <div class="fig" id="fig"><canvas id="cv" aria-label="Board with pegs and multiplier slots"></canvas><button type="button" class="pot" id="pot" aria-haspopup="dialog" hidden><span>The pot</span><b id="potv"></b></button><div class="recent" id="recent" aria-label="Last hits"></div><div class="band" id="band" hidden><span>A player won the pot</span><b id="bandv"></b></div><p class="sr" id="bandsr" role="status"></p></div>
   </section>
 
   <aside class="con">
@@ -484,6 +498,19 @@ html{overflow:hidden;overscroll-behavior:none}
   <div class="sqsum" id="sqsum"></div>
   <div class="sqtog"><div class="seg" id="sqv" role="group" aria-label="View"></div></div>
   <div class="sqbody" id="sqbody"></div>
+</div>
+<div class="sqback" id="pcback" hidden></div>
+<div class="pc" id="pc" role="dialog" aria-modal="true" aria-labelledby="pch" hidden>
+  <div class="pchead">
+    <div><span id="pch">The pot</span><b id="pcamt"></b></div>
+    <button class="pcx" id="pcx">Close</button>
+  </div>
+  <div class="pcbody">
+    <ul id="pcrules"></ul>
+    <h3>Last wins</h3>
+    <ol class="pcwins" id="pcwins"></ol>
+    <p id="pcnone" hidden>No win yet.</p>
+  </div>
 </div>
 
 <script>
@@ -845,10 +872,10 @@ function renderRecent(){
 }
 /* the pot: the server keeps it in evenings out. The plate shows it in the money of this player: evenings out times the buy-in.
    The page reads it at the start, when the page comes back into view, and each 30 seconds while the pot is on. Each save answer also brings it */
-let pot=null,potT=0;
+let pot=null,potT=0,potW=[],potRule=null;   // potW: the last wins, newest first. potRule: the floor and the day limit, in evenings out
 // a long amount gets a smaller font, so that the plate keeps its width and covers no peg. Bungee needs up to 13.2 px for each character at 20 px
-function potUI(){const e=$('pot');if(e.hidden!==!pot)e.hidden=!pot;if(!pot)return;const t=whole(pot.amt*(S.unit||stake()));if(e._t!==t){const b=$('potv');b.textContent=e._t=t;b.style.setProperty('--k',Math.min(1,72/(13.2*t.length)).toFixed(3))}}
-const potSet=p=>{pot=p&&p.on!==false&&Number.isFinite(p.amt)&&p.amt>=0?{amt:p.amt}:null;potUI()};
+function potUI(){const e=$('pot');if(e.hidden!==!pot)e.hidden=!pot;if(!$('pc').hidden){if(pot)renderPc();else closePc()}if(!pot)return;const t=whole(pot.amt*(S.unit||stake()));if(e._t!==t){const b=$('potv');b.textContent=e._t=t;b.style.setProperty('--k',Math.min(1,72/(13.2*t.length)).toFixed(3))}}
+const potSet=p=>{pot=p&&p.on!==false&&Number.isFinite(p.amt)&&p.amt>=0?{amt:p.amt}:null;if(pot&&Array.isArray(p.wins))potW=p.wins;if(pot&&p.floor>0&&p.day>0)potRule={floor:p.floor,day:p.day};potUI()};   // a save answer has no list
 // mine: also read the wins of this account that wait on the server (after a sign-in, and when the page comes back into view)
 async function potLoad(mine){
   clearTimeout(potT);potT=0;
@@ -875,7 +902,7 @@ function potWins(list){
 // the next ticket comes when no other card is open
 function potNext(){
   while(potQ.length&&S.potIds.includes(potQ[0].id))potQ.shift();
-  if(potWin||!potQ.length||gated||[$('veil'),$('authv'),$('sq'),$('wveil')].some(e=>!e.hidden))return;
+  if(potWin||!potQ.length||gated||[$('veil'),$('authv'),$('sq'),$('pc'),$('wveil')].some(e=>!e.hidden))return;
   const w=potWin=potQ.shift(),q=CURS[CUR].unit;
   w.amt=r2(Math.round(w.ev*(S.unit||stake())/q)*q);   // the pot in evenings out, times the buy-in of the open session or of the account
   const t=money(w.amt),a=$('wamt');a.textContent=t;a.style.fontSize=fitSize(t,[[11,'27px'],[9,'32px'],[7,'40px']]);$('wcol').textContent='Collect '+t;
@@ -994,8 +1021,8 @@ function renderSq(){
     svg+=`<path d="M100 100L${x1.toFixed(2)} ${y1.toFixed(2)}A90 90 0 ${f>.5?1:0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z" fill="${col}" stroke="#fff" stroke-width="2"/>`;a=b}
   body.innerHTML=`<div class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="Sessions up, down and even">${svg}</svg><ul>${parts.map(([k,l,col])=>`<li><i style="background:${col}"></i>${l}: ${cnt[k]} of ${tot} (${Math.round(cnt[k]/tot*100)}%)</li>`).join('')}</ul></div>`;
 }
-function sqRect(){
-  const t=$('htile').getBoundingClientRect(),g=getComputedStyle(document.documentElement),m=k=>Math.max(16,parseFloat(g.getPropertyValue(k))||0);
+function sqRect(tile=$('htile')){   // the square that a tile grows into: the history from Total net, the card of the pot from the plate
+  const t=tile.getBoundingClientRect(),g=getComputedStyle(document.documentElement),m=k=>Math.max(16,parseFloat(g.getPropertyValue(k))||0);
   const mt=m('--sat'),mr=m('--sar'),mb=m('--sab'),ml=m('--sal'),vw=innerWidth,vh=innerHeight,z=Math.min(560,vw-ml-mr,vh-mt-mb);
   return{tile:t,l:Math.min(Math.max(ml,t.left+t.width/2-z/2),vw-mr-z),t:Math.min(Math.max(mt,t.bottom-z),vh-mb-z),z};
 }
@@ -1013,6 +1040,36 @@ function closeSq(){
   setTimeout(()=>{q.hidden=true;$('htile').focus();guestSoon()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);
 }
 $('htile').onclick=openSq;$('sqx').onclick=closeSq;$('sqback').onclick=closeSq;
+// the card of the pot grows out of the plate in the same way. Close, Escape and a push outside the card close it
+function openPc(){
+  const r=sqRect($('pot')),q=$('pc'),st=q.style;
+  st.left=r.tile.left+'px';st.top=r.tile.top+'px';st.width=r.tile.width+'px';st.height=r.tile.height+'px';
+  q.hidden=false;$('pcback').hidden=false;renderPc();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{st.left=r.l+'px';st.top=r.t+'px';st.width=r.z+'px';st.height=r.z+'px'}));
+  $('pcx').focus();
+}
+function closePc(){   // a pot that goes off while the card is open: the card goes at once
+  const p=$('pot'),q=$('pc'),st=q.style,now=p.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!p.hidden){const r=sqRect(p);st.left=r.tile.left+'px';st.top=r.tile.top+'px';st.width=r.tile.width+'px';st.height=r.tile.height+'px'}
+  $('pcback').hidden=true;
+  setTimeout(()=>{q.hidden=true;if(!p.hidden)p.focus();guestSoon()},now?0:280);
+}
+/* how the pot works, and the last wins with no date and no name, in the money of this player. A long amount gets a smaller font:
+   Bungee needs up to 22.4 px for each character at 34 px, and up to 9.24 px at 14 px. A tile is 64 px wide */
+function renderPc(){
+  if(!pot)return;
+  const u=S.unit||stake(),t=whole(pot.amt*u),z=sqRect($('pot')).z,R=['1% of each bet goes to the pot.','Each ball can win all of the pot. A bigger bet has a bigger chance.'];
+  if(potRule)R.push('After a win, the pot starts again at '+whole(potRule.floor*u)+'.','Each day, only the first '+whole(potRule.day*u)+' of your bets count.');
+  if(!me)R.push('Sign up to win the pot.');
+  const W=potW.filter(w=>w&&w.ev>0).map(w=>whole(w.ev*u)),key=[t,z,R,W].join('|');
+  if(renderPc.key===key)return;renderPc.key=key;
+  const a=$('pcamt'),li=s=>{const e=document.createElement('li');e.textContent=s;return e};
+  a.textContent=t;a.style.setProperty('--k',Math.min(1,(z-122)/(22.4*t.length)).toFixed(3));
+  $('pcrules').replaceChildren(...R.map(li));
+  $('pcwins').replaceChildren(...W.map(s=>{const e=li(s);e.style.setProperty('--k',Math.min(1,54/(9.24*s.length)).toFixed(3));return e}));
+  $('pcwins').hidden=!W.length;$('pcnone').hidden=!!W.length;
+}
+$('pot').onclick=openPc;$('pcx').onclick=closePc;$('pcback').onclick=closePc;
 function cashOut(){
   if(!S.buyins||balls.length||AUTO.on)return;
   audio();
@@ -1066,6 +1123,7 @@ document.addEventListener('keydown',e=>{
   if(!$('wveil').hidden)return;   // the win ticket has one step, Collect: the keys of the button only
   if(!$('authv').hidden){if(e.key==='Escape')closeAuth();return}
   if(!$('sq').hidden){if(e.key==='Escape')closeSq();return}
+  if(!$('pc').hidden){if(e.key==='Escape')closePc();return}
   if(!$('veil').hidden){if(e.key==='Escape')closeTicket();return}
   if(e.key==='Tab'||e.key.startsWith('Arrow'))navKeys=true;
   if(e.code!=='Space')return;
@@ -1188,7 +1246,7 @@ const guestPlay=()=>canGate&&visitor();
 const guestLeft=()=>Math.max(0,GUEST_BALLS-guestN);
 /* the card comes when the last guest ball is down, the auto run is over and the player closed the other cards */
 function guestCheck(){
-  if(gated||!guestPlay()||guestLeft()||AUTO.on||balls.length||!$('veil').hidden||!$('sq').hidden)return;
+  if(gated||!guestPlay()||guestLeft()||AUTO.on||balls.length||!$('veil').hidden||!$('sq').hidden||!$('pc').hidden)return;
   holdStop();setGate(true,!$('authv').hidden);
 }
 function guestSoon(){clearTimeout(guestT);guestT=setTimeout(guestCheck,1200)}
@@ -1323,7 +1381,7 @@ async function initAccount(){
 }
 
 /* cards: lock the page behind an open card, and keep the card in the visible area when the on-screen keyboard is open */
-const layers=[$('veil'),$('authv'),$('sq'),$('wveil')],vv=window.visualViewport;
+const layers=[$('veil'),$('authv'),$('sq'),$('pc'),$('wveil')],vv=window.visualViewport;
 let lockY=0;
 const lockPage=()=>{const on=layers.some(e=>!e.hidden),h=document.documentElement;if(on===h.classList.contains('lock'))return;if(on)lockY=scrollY;h.classList.toggle('lock',on);if(!on)scrollTo(0,lockY)};   // iOS can scroll the page to show a field: go back to the same place
 for(const e of layers)new MutationObserver(()=>{lockPage();potNext()}).observe(e,{attributes:true,attributeFilter:['hidden']});   // a win ticket waits for the other cards

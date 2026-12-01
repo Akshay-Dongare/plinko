@@ -239,7 +239,7 @@ test('switch: on makes the pot with the floor, and a second on changes nothing',
   T += 5000;
   assert.deepEqual(await P.potSwitch(true, C), { on: true });
   assert.equal(raw('pot:cfg'), first);
-  assert.deepEqual(await P.potView(null, C), { on: true, amt: 1, seq: 0, wins: [] });
+  assert.deepEqual(await P.potView(null, C), { on: true, amt: 1, seq: 0, wins: [], floor: 1, day: 20 });   // the card of the pot shows the floor and the day limit
 });
 
 test('switch: off keeps the amount, and on again starts a new count', async () => {
@@ -297,7 +297,7 @@ test('play: a win takes the whole pot, and the pot starts again from the floor',
   T += 9000;
   assert.deepEqual(await P.potAfterSave(u, 2, DAY0, undefined, C), { amt: 1, won: { id: 1, ev: 4.02 } });
   assert.equal(raw('pot:amt'), '1000000000');
-  assert.deepEqual(await P.potView('u1', C), { on: true, amt: 1, seq: 1, wins: [{ seq: 1, ev: 4.02, t: iso(T0 + 9000) }], own: [1], mine: [{ id: 1, ev: 4.02, t: iso(T0 + 9000) }] });
+  assert.deepEqual(await P.potView('u1', C), { on: true, amt: 1, seq: 1, wins: [{ seq: 1, ev: 4.02, t: iso(T0 + 9000) }], floor: 1, day: 20, own: [1], mine: [{ id: 1, ev: 4.02, t: iso(T0 + 9000) }] });
   assert.ok(!JSON.stringify(await P.potView(null, C)).includes('u1'));   // the public answer does not have the id of the account
   assert.deepEqual([(await P.potView('u2', C)).own, (await P.potView('u2', C)).mine], [[], []]);
 });
@@ -638,7 +638,7 @@ test('pot route: all visitors can read the pot, and the answer is cached for a s
   await P.potSwitch(true);
   await P.potBar('ann@example.com', true);
   r = await call(potApi);
-  assert.deepEqual(r.body, { on: true, amt: P.POT.floor, seq: 0, wins: [] });
+  assert.deepEqual(r.body, { on: true, amt: P.POT.floor, seq: 0, wins: [], floor: P.POT.floor, day: P.POT.day });
   assert.match(r.headers['cache-control'], /^public, s-maxage=\d+$/);
 });
 
@@ -674,7 +674,7 @@ test('owner route: only the owner can change the pot', async () => {
   assert.deepEqual([...db.keys()].filter(k => k.includes('pot')), []);
 
   let r = await call(adminApi, { method: 'POST', sid: o.sid, body: { pot: 'on' } });
-  assert.deepEqual([r.status, r.body], [200, { pot: { on: true, amt: P.POT.floor, seq: 0, wins: [], bar: [], pace: P.POT.least } }]);
+  assert.deepEqual([r.status, r.body], [200, { pot: { on: true, amt: P.POT.floor, seq: 0, wins: [], floor: P.POT.floor, day: P.POT.day, bar: [], pace: P.POT.least } }]);
   r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: 'U1@example.com', on: true } });
   assert.deepEqual(r.body.pot.bar, ['u1@example.com']);
   r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: 'nobody@example.com', on: true } });

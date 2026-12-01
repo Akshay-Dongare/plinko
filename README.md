@@ -150,7 +150,10 @@ node --test dev/pot.test.mjs
 - The band shows no name. Many players type joke names, and the game must not look like spam. When no text that a player typed goes to other players, no filter is necessary, and the name card stays true: only the owner of this site can see the name. With few players, a name points to one person.
 - The cost: when almost no one plays, almost no one is on the page at the moment of a win, so few players see the band. A visitor who comes later sees the pot go down and does not learn why.
 - Not picked: the last win under the plate with the name (the name card must change, and a long name is cut on small phones), the last win under the plate with no name (it stays until the next win, so a later visitor learns why the pot went down), the plate counts down from the old pot at the next visit, and nothing new.
-- Open: the card of the pot, and the control on the admin page.
+- When a player pushes the plate, the card of the pot grows out of it into a square, as the Total net tile grows into the history. It keeps the dark colors of the plate. The card tells how the pot works in four lines, and shows the last wins as tiles: the amount of each win in the money of the player, newest first, up to 10. Before the first win it says "No win yet." A guest also reads "Sign up to win the pot."
+- Why: the tiles show that players win the pot. They have no date, no count and no name, so the card works when almost no one plays. A date such as "52 days ago" tells a visitor that few people play.
+- Not picked: how it works and nothing more (nothing shows that people win), the last wins with the date (in a quiet game a pot is won about each 23 days), the pot and its parts with a Tiles / Pie toggle (in a quiet game the part from bets stays small, and that tells a visitor that few people play), and no card (the plate does nothing when a player pushes it).
+- Open: how the card fits on a small phone, and the control on the admin page.
 
 ### The server part of the pot
 
@@ -160,7 +163,7 @@ node --test dev/pot.test.mjs
 - A win takes the pot from the database in one step, and the floor goes in its place. Two wins at the same instant cannot take the same pot.
 - A win waits on the server until the browser of the winner says that it added the amount to the balance. The browser says this in the same save that holds the new balance, so a win is not added two times and is not lost.
 - The server keeps no name with a win. The list of wins that all players get has the amount and the time of each win. The server keeps the account of each win in the list, but it sends that only to the same account, as `own`. A deleted account leaves no trace in the list.
-- `GET /api/pot` gives the pot and the last 10 wins to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account (`mine`) and the ids of the wins of the account in the list (`own`), and needs a sign-in.
+- `GET /api/pot` gives the pot, the last 10 wins, and the floor and the day limit for the card of the pot (`floor`, `day`) to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account (`mine`) and the ids of the wins of the account in the list (`own`), and needs a sign-in.
 - The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
 - The pace is the counted bets that one win needs, as an average. The server adds the counted bets of all accounts to a count for each day (UTC). The pace is the bets of 3.5 days at the rate of the last 7 days. The server keeps the pace for 10 minutes, then works it out again.
 - A player who bets much makes the pace slower with those bets. So the game still has about two wins in a week, and that player gets a share of them, not more wins.
@@ -174,7 +177,17 @@ node --test dev/pot.test.mjs
 - The plate shows the pot in the money of the player, in whole units: the evenings out times the buy-in of the open session, or times the buy-in of the account before a buy-in. A guest sees the plate too.
 - A long amount gets a smaller font, so that the plate keeps its width. The free space between the plate and the pegs is 12 px or more on the phones that the tests use (a phone 360 wide has the least). Do not make the plate wider or taller without that check.
 - The page reads `GET /api/pot` at the start and when the page comes back into view. While the pot is on, it reads the pot again each 30 seconds, and each save answer also brings the pot. A pot that is off is read again only at the next start or return to the page.
-- The plate has no player count: a small count tells a visitor that the game is empty. It has no button edge, because pushing it does nothing until the card of the pot is built.
+- The plate has no player count: a small count tells a visitor that the game is empty. It has the dark edge of the other ink buttons, because pushing it opens the card of the pot.
+
+### The card of the pot
+
+- The card grows out of the plate into a square, with the steps of the history: `sqRect` gives the square, and the card starts at the size and place of the plate. On a phone the plate is at the top of the board, so the card grows down from it. Close, Escape and a push outside the card close it. The card goes back into the plate, and the plate gets the focus.
+- The four lines have the floor and the day limit from `GET /api/pot`, in the money of the player. A save answer has no list of wins and no floor, so the page keeps the ones from the last read of the pot.
+- A tile is a win of the list, newest first: the evenings out times the buy-in, in whole units, as on the plate. Each tile is 64 px square. A long amount gets a smaller font.
+- While the card is open, the page reads the pot as before, and the card shows the new pot and the new wins. When the pot goes off, the card closes at once.
+- Space does not drop a ball while the card is open. A win ticket and the sign-up card of a guest wait until the card closes.
+- When the player asks for less motion, the card opens and closes with no movement.
+- Known issue: on a phone, the card can be too short for all of its parts. The body of the card scrolls, but nothing shows that there is more. With 10 wins, a guest on a phone 375 px wide sees the four lines and the line for a guest, and the first row of tiles is cut at the bottom edge. At 390 px the first row of 4 tiles shows, and the next rows are below the edge. How the card fits on a small phone is open.
 
 ### The win ticket
 
