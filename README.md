@@ -153,7 +153,11 @@ node --test dev/pot.test.mjs
 - When a player pushes the plate, the card of the pot grows out of it into a square, as the Total net tile grows into the history. It keeps the dark colors of the plate. The card tells how the pot works in four lines, and shows the last wins as tiles: the amount of each win in the money of the player, newest first, up to 10. Before the first win it says "No win yet." A guest also reads "Sign up to win the pot."
 - Why: the tiles show that players win the pot. They have no date, no count and no name, so the card works when almost no one plays. A date such as "52 days ago" tells a visitor that few people play.
 - Not picked: how it works and nothing more (nothing shows that people win), the last wins with the date (in a quiet game a pot is won about each 23 days), the pot and its parts with a Tiles / Pie toggle (in a quiet game the part from bets stays small, and that tells a visitor that few people play), and no card (the plate does nothing when a player pushes it).
-- Open: how the card fits on a small phone, and the control on the admin page.
+- On a phone less than 381 px wide, the text of the card is smaller and its lines are closer. With 10 wins, a guest on a phone 375 or 360 px wide sees all of the lines and the first row of tiles. On a wider screen, nothing changes.
+- Why: in a quiet game there are few wins, so one row of tiles is enough. The line for a guest, "Sign up to win the pot.", stays in view on all phones.
+- The cost: on a phone 320 px wide, only the top of the first row of tiles shows. To see the wins, the player must scroll the body of the card.
+- Not picked: the card with no change (on a phone 375 px wide, the tiles are below the edge), the smaller text with the wins in one row that scrolls to the side (on a phone 390 px wide, the line for a guest goes under a fade, and on a computer the row is hard to scroll with a mouse wheel), and the wins first (on all phones the line for a guest goes under the fade, and in a quiet game a visitor first reads "No win yet.").
+- Open: the control on the admin page.
 
 ### The server part of the pot
 
@@ -187,7 +191,8 @@ node --test dev/pot.test.mjs
 - While the card is open, the page reads the pot as before, and the card shows the new pot and the new wins. When the pot goes off, the card closes at once.
 - Space does not drop a ball while the card is open. A win ticket and the sign-up card of a guest wait until the card closes.
 - When the player asks for less motion, the card opens and closes with no movement.
-- Known issue: on a phone, the card can be too short for all of its parts. The body of the card scrolls, but nothing shows that there is more. With 10 wins, a guest on a phone 375 px wide sees the four lines and the line for a guest, and the first row of tiles is cut at the bottom edge. At 390 px the first row of 4 tiles shows, and the next rows are below the edge. How the card fits on a small phone is open.
+- On a phone, the square card is short, and its body scrolls. On a phone less than 381 px wide, the text is 13 px, the lines are 4 px apart, and the pot is 30 px. With 10 wins, a guest on a phone 390, 375 or 360 px wide sees all of the lines and the first row of 4 tiles. The next rows are below the edge.
+- Known issue: on a phone 320 px wide, only the heading "Last wins" and the top of the first row of 3 tiles show. To see the wins, the player must scroll the body of the card.
 
 ### The win ticket
 

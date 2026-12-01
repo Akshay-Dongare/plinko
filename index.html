@@ -275,6 +275,8 @@ html.lock{overflow:hidden}
 .pcwins li{width:64px;aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center;font:400 14px/1.1 Bungee,Rubik,sans-serif;font-size:calc(14px*var(--k,1));font-variant-numeric:tabular-nums;white-space:nowrap}
 .pcwins[hidden],.pcbody p[hidden]{display:none}
 .pcbody p{margin:0}
+/* a phone less than 381 px wide has a short card: smaller text and closer lines, so that all of the lines and a row of tiles fit */
+@media(max-width:380px){.pc{font-size:13px;line-height:1.35}.pcbody ul{gap:4px}.pchead b{font-size:calc(30px*var(--k,1))}}
 /* a win of the pot: after Collect, coins fly from the win ticket to the balance */
 #wres,#wev{text-wrap:balance}
 .coin{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b8,#ffc531 55%,#d99a00);box-shadow:0 1px 0 #a87400;z-index:11;pointer-events:none}
