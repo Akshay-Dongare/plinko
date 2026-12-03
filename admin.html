@@ -62,9 +62,12 @@ button.st{cursor:pointer}
 .facts span{display:block;font-size:13px;color:var(--muted)}
 .facts b{overflow-wrap:anywhere}
 .seg[hidden]{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
 .sqmsg{margin:0 16px 10px;color:var(--bad);font-weight:600;font-size:14px}.sqmsg:empty{margin:0}
 .sqbody h3{margin:16px 0 8px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}.sqbody h3:first-child{margin-top:2px}
 .grid.sm{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.grid.sm .st{font-size:12px}
+/* white-space comes after text-wrap: in new engines text-wrap also sets the wrap mode, so the last of the two decides */
+.st .btn{min-height:44px;padding:2px 8px;font-size:13px;line-height:1.2;text-wrap:balance;white-space:normal}
 .pie{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:16px;align-items:center}
 .pie svg{width:100%;height:auto}
 .pie ul{list-style:none;margin:0;padding:0}
@@ -106,7 +109,7 @@ const cls=v=>v>0.004?'up':v<-0.004?'down':'';
 const clsE=v=>cls(Math.abs(v)<0.05?0:v);
 const day=v=>v?new Date(v).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'}):'Unknown';
 const when=v=>v?new Date(v).toLocaleString('en-US',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Unknown';
-// POT is the pot as the server sends it: on always; amt, wins, floor and pace when it is on.
+// POT is the pot as the server sends it: on and bar (the barred emails) always; amt, wins, floor and pace when it is on.
 // mode is the content of the square: 'players' or 'pot'. from is the id of the tile that the square grows from
 let P=[],view='tiles',open=null,POT=null,mode='players',from='ptile',arm=0,armT=0,busy=false,shut=0;
 // the pot in evenings out, with two decimals at most (1.23, 1.5, 1)
@@ -157,15 +160,17 @@ function body(){
     const p=P[open],s=stats(p);
     $('sqh').textContent=signed(s.net,p.cur);$('sqh').className=cls(s.net);$('sqsub').textContent=p.name?`${p.name} · ${p.email}`:p.email;
     const log=p.log.map((x,i)=>({...x,i:i+1})).reverse();
-    B.innerHTML=`<button class="btn" id="back" type="button">All players</button>
+    B.innerHTML=`<div class="row"><button class="btn" id="back" type="button">All players</button>${POT?`<button class="btn" id="bar" type="button">${p.potBar?'Remove the bar':'Bar from the pot'}</button>`:''}</div>
       <div class="facts" style="margin-top:12px">
         <div><span>Joined</span><b>${esc(day(p.created))}</b></div><div><span>Last played</span><b>${esc(when(p.lastSeen))}</b></div>
         <div><span>Buy-in (one evening out)</span><b>${p.buyin?money(p.buyin,p.cur):'Not set'}</b></div><div><span>Net in evenings out</span><b class="${clsE(s.ev)}">${evs(s.ev)}</b></div>
         <div><span>Balance now</span><b>${money(p.balance,p.cur)}</b></div><div><span>Passkeys</span><b>${p.passkeys}</b></div>
         <div><span>Sessions</span><b>${s.sessions}</b></div><div><span>Paid back</span><b>${s.wag?pct(s.back,s.wag)+'%':'n/a'}</b></div>
+        ${POT?`<div><span>The pot</span><b>${p.potBar?'Barred':'Can win'}</b></div>`:''}
       </div>
       ${log.length?'<div class="grid">'+log.map(x=>`<div class="st ${cls(x.net)}"><span>${x.legacy?'Earlier':'#'+x.i+' · '+esc(day(x.end))}</span><b${fit(signed(x.net,p.cur))}>${signed(x.net,p.cur)}</b><span>${x.legacy?x.n+' session'+(x.n>1?'s':''):x.balls+' ball'+(x.balls===1?'':'s')}</span></div>`).join('')+'</div>':'<p class="msg">No cash-outs yet.</p>'}`;
     $('back').onclick=()=>{open=null;body()};
+    if(POT)$('bar').onclick=()=>setBar(p.email,!p.potBar);
     return;
   }
   $('sqh').textContent=`${P.length} player${P.length===1?'':'s'}`;$('sqh').className='';$('sqsub').textContent='The net of the cash-outs of each player, in the currency of the player. The newest are first.';
@@ -202,10 +207,13 @@ function potBody(){
     }
     setPot(want);
   };
-  B.innerHTML=known?`<h3>The pot now</h3><div class="grid sm">
+  const barred=POT.bar.map(e=>P.find(p=>p.email===e)||{name:'',email:e,none:true});
+  B.innerHTML=(known?`<h3>The pot now</h3><div class="grid sm">
       <div class="st"><span>From the house</span><b>${ev2(house)}</b><span>${amt>0?hp+'%':'n/a'}</span></div>
       <div class="st"><span>From bets</span><b>${ev2(amt-house)}</b><span>${amt>0?100-hp+'%':'n/a'}</span></div></div>
-    <h3>Last wins</h3>${(POT.wins||[]).length?'<div class="grid sm">'+POT.wins.map(w=>`<div class="st"><span>${esc(day(w.t))}</span><b>${ev2(w.ev)}</b><span>Evenings out</span></div>`).join('')+'</div>':'<p class="msg">No win yet.</p>'}`:'';
+    <h3>Last wins</h3>${(POT.wins||[]).length?'<div class="grid sm">'+POT.wins.map(w=>`<div class="st"><span>${esc(day(w.t))}</span><b>${ev2(w.ev)}</b><span>Evenings out</span></div>`).join('')+'</div>':'<p class="msg">No win yet.</p>'}`:'')+
+    `<h3>Barred from the pot</h3>${barred.length?'<div class="grid">'+barred.map(p=>`<div class="st"><span class="who" title="${esc(p.email)}">${p.none?'':`<span class="nm">${esc(p.name||'No name')}</span>`}<span class="em">${esc(p.email)}</span></span><button class="btn" type="button" data-e="${esc(p.email)}">Remove the bar</button></div>`).join('')+'</div>':'<p class="msg">No player is barred. To bar a player, open the card of the player.</p>'}`;
+  B.onclick=e=>{const b=e.target.closest('button[data-e]');if(b)setBar(b.dataset.e,false)};
 }
 // A change to the pot. The answer has the pot as the server has it after the change
 async function post(b){
@@ -215,19 +223,21 @@ async function post(b){
     return r.ok&&norm(j.pot)?{ok:true,pot:norm(j.pot)}:{ok:false,error:j.error||'The server had an error. Do the step again.'};
   }catch(e){return{ok:false,error:'There is no connection. Check your internet connection. Then do the step again.'}}
 }
-const norm=v=>v&&typeof v==='object'?v:null;
+const norm=v=>v&&typeof v==='object'?{...v,bar:Array.isArray(v.bar)?v.bar:[]}:null;
+const sync=()=>{for(const p of P)p.potBar=POT.bar.includes(p.email)};
 // The page shows a change at once. If the server does not make it, the page goes back and tells why.
 // A new render replaces the buttons: if the focus was in the square, it goes back to the button with the same id, or to Close
 async function change(next,req,fail){
   if(busy)return;
   const was=POT,a=document.activeElement,f=$('sq').contains(a)?a.id||'sqx':'';
-  const show=()=>{render();if(!$('sq').hidden){body();if(f&&!$('sq').contains(document.activeElement))($(f)||$('sqx')).focus()}};
+  const show=()=>{sync();render();if(!$('sq').hidden){body();if(f&&!$('sq').contains(document.activeElement))($(f)||$('sqx')).focus()}};
   busy=true;POT=next;show();
   const r=await post(req);
   busy=false;POT=r.ok?r.pot:was;show();
   if(!r.ok&&!$('sq').hidden)$('sqmsg').textContent=fail+' '+r.error;
 }
 const setPot=on=>change({...POT,on},{pot:on?'on':'off'},'The pot did not change.');
+const setBar=(email,on)=>change({...POT,bar:[...POT.bar.filter(x=>x!==email),...(on?[email]:[])]},{bar:email,on},'The bar did not change.');
 function rect(){
   const t=$(from).getBoundingClientRect(),vw=innerWidth,vh=innerHeight,z=Math.min(640,vw-32,vh-32);
   return{t,l:Math.min(Math.max(16,t.left+t.width/2-z/2),vw-16-z),y:Math.min(Math.max(16,t.bottom-z),vh-16-z),z};
