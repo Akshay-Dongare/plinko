@@ -692,6 +692,21 @@ test('owner route: only the owner can change the pot', async () => {
   assert.deepEqual(r.body, { pot: { on: false, bar: [] } });
 });
 
+test('owner route: the bar comes off the email of a deleted account', async () => {
+  const p = await player('u1'), o = await player('own', 'Owner', 'owner@example.com');
+  const bar = r => [r.status, r.body.pot ? r.body.pot.bar : r.body];   // the barred emails, or the error
+  let r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: p.email } });   // with no "on", the body bars the email
+  assert.deepEqual(bar(r), [200, ['u1@example.com']]);
+  r = await call(authApi, { method: 'POST', sid: p.sid, query: { op: 'delete-account' }, body: {} });
+  assert.deepEqual([r.status, raw('email:u1@example.com')], [200, null]);
+  r = await call(adminApi, { sid: o.sid });   // the bar stays on the email, and no account has it
+  assert.deepEqual([r.body.pot.bar, r.body.players.map(x => x.email)], [['u1@example.com'], ['owner@example.com']]);
+  r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: ' U1@Example.com ', on: false } });
+  assert.deepEqual(bar(r), [200, []]);
+  r = await call(adminApi, { method: 'POST', sid: o.sid, body: { bar: 'u1@example.com', on: false } });   // again, from a page that is behind
+  assert.deepEqual(bar(r), [200, []]);
+});
+
 // ---------- the account route
 
 test('delete account: the pending wins and the account in the list go', async () => {

@@ -13,14 +13,15 @@ export default async function handler(req, res) {
     if (!user) return send(res, 401, { error: 'Sign in first.' });
     if (!admins().includes(user.email)) return send(res, 403, { error: 'Only the site owner can see this page.' });
 
-    // The pot: { pot: 'on' } or { pot: 'off' }, and { bar: email, on: true or false } for one account.
+    // The pot: { pot: 'on' } or { pot: 'off' }, and { bar: email, on: true or false } for one email.
     if (req.method === 'POST') {
       const b = await readBody(req);
       if (b.pot === 'on' || b.pot === 'off') await potSwitch(b.pot === 'on');
       else if (typeof b.bar === 'string') {
-        const email = b.bar.trim().toLowerCase();
-        if (!(await kv('GET', 'email:' + email))) return send(res, 404, { error: 'No account has this email.' });
-        await potBar(email, b.on !== false);
+        // A new bar needs an account, so a wrong email bars no one. A bar comes off any email, also when its account is deleted.
+        const email = b.bar.trim().toLowerCase(), on = b.on !== false;
+        if (on && !(await kv('GET', 'email:' + email))) return send(res, 404, { error: 'No account has this email.' });
+        await potBar(email, on);
       } else return send(res, 400, { error: 'Unknown action.' });
       return send(res, 200, { pot: await potStatus() });
     }
