@@ -176,7 +176,7 @@ node --test dev/pot.test.mjs
 - A player who bets much makes the pace slower with those bets. So the game still has about two wins in a week, and that player gets a share of them, not more wins.
 - A simulation of 3,000 weeks with the code of the server and the day limit: 20 evenings out of bets in a week give 1.2 wins in a week, 150 give 2.0, and 1,000 give 2.0 with an average win of 3.9 evenings out. 5 evenings out in a week give one win in about 3 weeks. About 4 of each 10 evenings out of bets are above the day limit and do not count. A new pot has no play before it, so the first week of a busy game has 5 or 6 wins.
 - The amounts are in `POT` in `lib/pot.js`. All amounts are decided: one cent of each dollar, 3.5 days between wins, the floor of 1 evening out, the least pace of 10 evenings out, and for one account 1 evening out for each second and 2.5 for each day. A test checks that one player at the day limit each day does not change the pace.
-- The tests use the in-memory database of the dev server, which has the same commands as Redis. They do not show that the code works with the real database. Do that check before the pot goes on.
+- The tests use the in-memory database of the dev server, which has the same commands as Redis. They do not show that the code works with the real database. On 3 December 2026 the site owner turned the pot on at the live site. A check after the switch showed that the switch put the floor in the pot and that saves added their bets to it, with no error in the server log. A win on the real database is not checked yet.
 
 ### The plate of the pot
 
