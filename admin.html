@@ -19,16 +19,23 @@
    LAYOUT one panel: total tile left, summary right; phone: tile above summary */
 :root{color-scheme:light;--set:#d7262d;--ink:#1d1a33;--muted:#5d5870;--line:#e4dccf;--soft:#f4efe7;--good:#0d8048;--bad:#c41d2a}
 *{box-sizing:border-box;min-width:0}
+/* as in the game: two fast pushes do not zoom the page in Safari on an iPhone. A pinch still zooms */
+html{touch-action:manipulation}
 body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 25% 0%,#ec3b3f 0%,var(--set) 45%,#b31923 100%);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
 main{max-width:860px;margin:0 auto;padding:24px max(16px,4vw)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#fff;margin-bottom:18px}
 h1{font:400 clamp(30px,5vw,44px)/1.05 Bungee,Rubik,sans-serif;margin:0;text-shadow:0 3px 0 rgba(0,0,0,.25)}
 header a{color:#fff;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .panel{background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 0 rgba(80,0,8,.22)}
-.lead{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px;align-items:center}
-.tile{aspect-ratio:1;width:180px;border:0;border-radius:18px;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px;text-align:left;cursor:pointer;font:inherit;box-shadow:inset 0 -4px 0 #000}
-.tile small{font-size:13px;opacity:.85}
-.tile b{font:400 48px/1 Bungee,Rubik,sans-serif}
+.lead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.tiles{display:flex;gap:12px}
+.tile{--big:48px;aspect-ratio:1;width:180px;border:0;border-radius:18px;background:var(--ink);color:#fff;display:grid;grid-template-rows:1fr auto 1fr;align-items:start;padding:14px;text-align:left;cursor:pointer;font:inherit;box-shadow:inset 0 -4px 0 #000}
+.tile small{font-size:13px;opacity:.85;text-wrap:balance}.tile small:last-child{align-self:end}
+/* the line of the number is --big high, also for a long number in a smaller size, so the numbers of two tiles are level */
+.tile b{font:400 var(--big)/var(--big) Bungee,Rubik,sans-serif;white-space:nowrap}.tile b.long{font-size:calc(var(--big)*.7)}
+/* the tile of the pot has the gold label of the plate in the game */
+.tile .lab{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#ffc531;opacity:1;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.tile .lab i{font-style:normal;font-size:11px;letter-spacing:.06em;border-radius:999px;padding:2px 8px;background:var(--good);color:#fff}
 .sum p{margin:0 0 8px;color:var(--muted)}
 .sum b{color:var(--ink);white-space:nowrap}
 .up{color:var(--good)}.down{color:var(--bad)}
@@ -38,11 +45,11 @@ header a{color:#fff;font-weight:600;min-height:44px;display:inline-flex;align-it
 .sqback[hidden],.sq[hidden]{display:none}
 .sqhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 16px 6px}
 .sqhead h2{margin:0;font:400 clamp(22px,5vw,30px)/1.1 Bungee,Rubik,sans-serif}
-.sqhead p{margin:4px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.sqhead p{margin:4px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.sq.pot .sqhead p{text-wrap:pretty}
 /* flex:none: min-width:0 on all elements lets a button in a flex row shrink below its label */
 .btn{min-height:44px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:0 14px;font:600 15px Rubik,sans-serif;cursor:pointer;color:var(--ink);white-space:nowrap;flex:none}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin:8px 16px 10px}
-.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;font:600 15px Rubik,sans-serif;color:var(--ink);cursor:pointer}
+.seg button{min-height:44px;text-wrap:balance;border:0;border-radius:9px;background:transparent;font:600 15px Rubik,sans-serif;color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 .sqbody{flex:1;overflow:auto;padding:0 16px 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
@@ -55,13 +62,19 @@ button.st{cursor:pointer}
 .facts span{display:block;font-size:13px;color:var(--muted)}
 .facts b{overflow-wrap:anywhere}
 .seg[hidden]{display:none}
+.sqmsg{margin:0 16px 10px;color:var(--bad);font-weight:600;font-size:14px}.sqmsg:empty{margin:0}
+.sqbody h3{margin:16px 0 8px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}.sqbody h3:first-child{margin-top:2px}
+.grid.sm{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.grid.sm .st{font-size:12px}
 .pie{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:16px;align-items:center}
 .pie svg{width:100%;height:auto}
 .pie ul{list-style:none;margin:0;padding:0}
 .pie li{display:flex;align-items:center;gap:8px;padding:5px 0}
 .pie i{width:14px;height:14px;border-radius:4px;flex:none}
 button:focus-visible,a:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
-@media(max-width:560px){.lead{grid-template-columns:minmax(0,1fr)}.tile{width:160px}.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:200px}}
+/* below 769 px the totals next to two tiles are less than 280 px wide (their width at 561 px before the pot tile), so they go under the tiles */
+@media(max-width:768px){.lead{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.tiles{display:grid;grid-template-columns:1fr 1fr;max-width:340px}.tiles .tile{width:100%;--big:42px}.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:200px}}
+@media(max-width:374px){.tiles .tile{padding:10px;--big:32px}.tile small{font-size:12px;line-height:1.3}.tile small:last-child{min-height:3.9em}}
 @media(prefers-reduced-motion:reduce){.sq{transition:none}}
 </style>
 </head>
@@ -74,6 +87,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #2b6cff;outline-offset:2p
 <div class="sq" id="sq" role="dialog" aria-modal="true" aria-labelledby="sqh" hidden>
   <div class="sqhead"><div><h2 id="sqh">Players</h2><p id="sqsub"></p></div><button class="btn" id="sqx">Close</button></div>
   <div class="seg" id="sqv" role="group" aria-label="View"></div>
+  <p class="sqmsg" id="sqmsg" role="alert"></p>
   <div class="sqbody" id="sqbody"></div>
 </div>
 <script>
@@ -92,7 +106,13 @@ const cls=v=>v>0.004?'up':v<-0.004?'down':'';
 const clsE=v=>cls(Math.abs(v)<0.05?0:v);
 const day=v=>v?new Date(v).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'}):'Unknown';
 const when=v=>v?new Date(v).toLocaleString('en-US',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Unknown';
-let P=[],view='tiles',open=null;
+// POT is the pot as the server sends it: on always; amt, wins, floor and pace when it is on.
+// mode is the content of the square: 'players' or 'pot'. from is the id of the tile that the square grows from
+let P=[],view='tiles',open=null,POT=null,mode='players',from='ptile',arm=0,armT=0,busy=false,shut=0;
+// the pot in evenings out, with two decimals at most (1.23, 1.5, 1)
+const ev2=v=>(Math.round(v*100)/100).toFixed(2).replace(/\.?0+$/,'');
+const big=v=>`<b${String(v).length>4?' class="long"':''}>${v}</b>`;
+const eo=(v,d=2)=>{const t=(Math.round(v*10**d)/10**d).toFixed(d).replace(/\.?0+$/,'');return`${t} evening${t==='1'?'':'s'} out`};
 
 const r2=v=>Math.round(v*100)/100;
 // a percent with one decimal, the same as in the history of the player: it rounds to millionths first, so the noise of a division
@@ -111,22 +131,27 @@ function render(){
   const all=P.map(stats),ev=all.reduce((a,s)=>a+s.ev,0),wag=all.reduce((a,s)=>a+s.wagE,0),back=all.reduce((a,s)=>a+s.backE,0);
   const balls=all.reduce((a,s)=>a+s.balls,0),now=Date.now();
   const joined=P.filter(p=>p.created&&now-Date.parse(p.created)<7*864e5).length,active=P.filter(p=>p.lastSeen&&now-Date.parse(p.lastSeen)<864e5).length;
-  $('root').innerHTML=`<div class="lead">
-    <button class="tile" id="ptile" aria-haspopup="dialog"><small>Players</small><b>${P.length}</b><small>Push to see each player</small></button>
+  const on=POT&&POT.on,known=on&&Number.isFinite(POT.amt);
+  $('root').innerHTML=`<div class="lead"><div class="tiles">
+    <button class="tile" id="ptile" aria-haspopup="dialog"><small>Players</small>${big(P.length)}<small>Push to see each player</small></button>
+    ${POT?`<button class="tile" id="potile" aria-haspopup="dialog"><small class="lab">The pot${on?'<i>On</i>':''}</small>${big(known?ev2(POT.amt):on?'On':'Off')}<small>${on?'Evenings out. Push to see the pot.':'Push to turn it on.'}</small></button>`:''}</div>
     <div class="sum">
       <p>All players' cash-outs: <b class="${clsE(ev)}">${evs(ev)}</b>${ev<-0.05?' (the house won)':''}. One evening out is the buy-in of the player.</p>
       <p>The board paid back <b>${wag?pct(back,wag)+'%':'n/a'}</b> of all bets. Over time, the board pays back approximately 99%.</p>
       <p><b>${balls.toLocaleString('en-US')}</b> balls dropped. <b>${joined}</b> joined in the last 7 days. <b>${active}</b> played in the last 24 hours.</p>
     </div></div>`;
-  $('ptile').onclick=openSq;
+  $('ptile').onclick=()=>openSq('ptile');
+  if(POT)$('potile').onclick=()=>openSq('potile');
 }
 function seg(){
   // open is the index of the player whose card is open, or null for the list. The first player has index 0
-  $('sqv').hidden=open!==null;
+  $('sqv').hidden=open!==null;$('sqv').setAttribute('aria-label','View');
   $('sqv').innerHTML=['tiles','pie'].map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===view}">${v==='tiles'?'Players':'Pie'}</button>`).join('');
   $('sqv').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;body()}};
 }
 function body(){
+  $('sqmsg').textContent='';clearTimeout(armT);arm=0;
+  if(mode==='pot')return potBody();
   seg();const B=$('sqbody');
   if(open!==null){
     const p=P[open],s=stats(p);
@@ -160,12 +185,57 @@ function body(){
     const b=a+f*2*Math.PI;svg+=`<path d="M100 100L${(100+90*Math.cos(a)).toFixed(2)} ${(100+90*Math.sin(a)).toFixed(2)}A90 90 0 ${f>.5?1:0} 1 ${(100+90*Math.cos(b)).toFixed(2)} ${(100+90*Math.sin(b)).toFixed(2)}Z" fill="${col}" stroke="#fff" stroke-width="2"/>`;a=b}
   B.innerHTML=`<div class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="Players up, down, even and without cash-outs">${svg}</svg><ul>${parts.map(([k,l,col])=>`<li><i style="background:${col}"></i>${l}: ${c[k]} of ${tot} (${Math.round(c[k]/tot*100)}%)</li>`).join('')}</ul></div>`;
 }
+// The square of the pot. The parts: after a win the house puts the floor in the pot, and bets add to it
+function potBody(){
+  const B=$('sqbody'),on=!!POT.on,known=on&&Number.isFinite(POT.amt),amt=known?POT.amt:0,house=Math.min(+POT.floor||0,amt),hp=amt>0?Math.round(house/amt*100):0;
+  $('sqh').textContent='The pot';$('sqh').className='';
+  $('sqsub').textContent=!on?'Off. Players do not see the pot.':known?`On. It has ${eo(amt)}. A win needs about ${eo(+POT.pace||0,1)} of bets.`:'On.';
+  const v=$('sqv');v.hidden=false;v.setAttribute('aria-label','The pot');
+  v.innerHTML=`<button type="button" id="pon" aria-pressed="${on}">On</button><button type="button" id="poff" aria-pressed="${!on}">Off</button>`;
+  // the switch asks once more, as "Delete my account" in the game: the first push arms it for 4 seconds
+  v.onclick=e=>{
+    const b=e.target.closest('button'),want=b&&b.id==='pon';
+    if(!b||busy||want===on)return;
+    if(Date.now()-arm>4000){
+      arm=Date.now();b.textContent=want?'Push again to turn on':'Push again to turn off';
+      clearTimeout(armT);armT=setTimeout(()=>{arm=0;b.textContent=want?'On':'Off'},4000);return;
+    }
+    setPot(want);
+  };
+  B.innerHTML=known?`<h3>The pot now</h3><div class="grid sm">
+      <div class="st"><span>From the house</span><b>${ev2(house)}</b><span>${amt>0?hp+'%':'n/a'}</span></div>
+      <div class="st"><span>From bets</span><b>${ev2(amt-house)}</b><span>${amt>0?100-hp+'%':'n/a'}</span></div></div>
+    <h3>Last wins</h3>${(POT.wins||[]).length?'<div class="grid sm">'+POT.wins.map(w=>`<div class="st"><span>${esc(day(w.t))}</span><b>${ev2(w.ev)}</b><span>Evenings out</span></div>`).join('')+'</div>':'<p class="msg">No win yet.</p>'}`:'';
+}
+// A change to the pot. The answer has the pot as the server has it after the change
+async function post(b){
+  try{
+    const r=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    let j={};try{j=await r.json()}catch(e){}
+    return r.ok&&norm(j.pot)?{ok:true,pot:norm(j.pot)}:{ok:false,error:j.error||'The server had an error. Do the step again.'};
+  }catch(e){return{ok:false,error:'There is no connection. Check your internet connection. Then do the step again.'}}
+}
+const norm=v=>v&&typeof v==='object'?v:null;
+// The page shows a change at once. If the server does not make it, the page goes back and tells why.
+// A new render replaces the buttons: if the focus was in the square, it goes back to the button with the same id, or to Close
+async function change(next,req,fail){
+  if(busy)return;
+  const was=POT,a=document.activeElement,f=$('sq').contains(a)?a.id||'sqx':'';
+  const show=()=>{render();if(!$('sq').hidden){body();if(f&&!$('sq').contains(document.activeElement))($(f)||$('sqx')).focus()}};
+  busy=true;POT=next;show();
+  const r=await post(req);
+  busy=false;POT=r.ok?r.pot:was;show();
+  if(!r.ok&&!$('sq').hidden)$('sqmsg').textContent=fail+' '+r.error;
+}
+const setPot=on=>change({...POT,on},{pot:on?'on':'off'},'The pot did not change.');
 function rect(){
-  const t=$('ptile').getBoundingClientRect(),vw=innerWidth,vh=innerHeight,z=Math.min(640,vw-32,vh-32);
+  const t=$(from).getBoundingClientRect(),vw=innerWidth,vh=innerHeight,z=Math.min(640,vw-32,vh-32);
   return{t,l:Math.min(Math.max(16,t.left+t.width/2-z/2),vw-16-z),y:Math.min(Math.max(16,t.bottom-z),vh-16-z),z};
 }
-function openSq(){
-  const r=rect(),q=$('sq'),s=q.style;open=null;
+function openSq(id){
+  // while the square shrinks into one tile, the other tile is free: a close that has not ended must not hide the square after this open
+  clearTimeout(shut);from=id;mode=id==='potile'?'pot':'players';
+  const r=rect(),q=$('sq'),s=q.style;open=null;q.classList.toggle('pot',mode==='pot');
   s.left=r.t.left+'px';s.top=r.t.top+'px';s.width=r.t.width+'px';s.height=r.t.height+'px';
   q.hidden=false;$('sqback').hidden=false;body();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{s.left=r.l+'px';s.top=r.y+'px';s.width=r.z+'px';s.height=r.z+'px'}));
@@ -174,7 +244,7 @@ function openSq(){
 function closeSq(){
   const r=rect(),q=$('sq'),s=q.style;
   s.left=r.t.left+'px';s.top=r.t.top+'px';s.width=r.t.width+'px';s.height=r.t.height+'px';$('sqback').hidden=true;
-  setTimeout(()=>{q.hidden=true;$('ptile').focus()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);
+  shut=setTimeout(()=>{q.hidden=true;$(from).focus()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:280);
 }
 $('sqx').onclick=closeSq;$('sqback').onclick=closeSq;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sq').hidden)closeSq()});
@@ -182,7 +252,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sq').hidden)clo
   try{
     const r=await fetch('/api/admin',{credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}
     if(!r.ok){$('root').innerHTML=`<p class="msg">${esc(j.error||'The players did not load.')}</p><p><a href="/">Go to the game and sign in</a></p>`;return}
-    P=Array.isArray(j.players)?j.players:[];render();
+    P=Array.isArray(j.players)?j.players:[];
+    POT=norm(j.pot);render();
   }catch(e){$('root').innerHTML='<p class="msg">There is no connection. Check your internet connection. Then reload the page.</p>'}
 })();
 }

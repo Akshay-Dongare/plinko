@@ -10,7 +10,7 @@ Live at https://plinko.akshaydongare.com
 | `index.html` | The game. On the live site a new visitor plays 10 balls as a guest. Then the player signs up, and the game is saved to the account. |
 | `og.png` | The picture that chat apps show with a link to the game. The `og:` tags in `index.html` point to it on the live site. |
 | `icon-maskable-512.png` | The home screen icon for Android. Android cuts this icon to a circle or to a different shape, so the board is smaller and stays in the middle. `manifest.webmanifest` points to it. |
-| `admin.html` | Players dashboard at `/admin`, only for the emails in `ADMIN_EMAILS`. |
+| `admin.html` | Players dashboard and the pot at `/admin`, only for the emails in `ADMIN_EMAILS`. |
 | `api/auth.js` | Sign-in: 6-digit email codes, passkeys, sign out, delete account. |
 | `api/state.js` | Loads and saves each player's game (balance, settings, cash-out history). Each save also feeds the pot when the pot is on. |
 | `api/pot.js` | The shared pot and its last wins, for all visitors. |
@@ -157,7 +157,10 @@ node --test dev/pot.test.mjs
 - Why: in a quiet game there are few wins, so one row of tiles is enough. The line for a guest, "Sign up to win the pot.", stays in view on all phones.
 - The cost: on a phone 320 px wide, only the top of the first row of tiles shows. To see the wins, the player must scroll the body of the card.
 - Not picked: the card with no change (on a phone 375 px wide, the tiles are below the edge), the smaller text with the wins in one row that scrolls to the side (on a phone 390 px wide, the line for a guest goes under a fade, and on a computer the row is hard to scroll with a mouse wheel), and the wins first (on all phones the line for a guest goes under the fade, and in a quiet game a visitor first reads "No win yet.").
-- Open: the control on the admin page.
+- The site owner turns the pot on and off on the admin page, in a tile for the pot. It is next to the Players tile and has the colors of the plate: the pot in evenings out, and On or Off. A push grows it into a square, as the Players tile does. The square has the switch, the part of the pot from the house and from bets, and the last wins with the date.
+- Why: in a quiet game, the owner must see that the pot works: when the last win was, and how much of the pot the house paid. The game hides the dates of the wins on purpose, so the admin page is the one place to see them.
+- The cost: more to build than one line, and on a phone the body of the square scrolls.
+- Not picked: a line under the totals with one button (the owner does not see the wins, the pace or the part from the house), a switch at the top next to "Back to the game" (the same, and no amount), a panel for the pot under the totals that is always open (a view must grow in place), and no control (the owner keeps the POST, and a phone has no easy way to send it).
 
 ### The server part of the pot
 
@@ -168,7 +171,7 @@ node --test dev/pot.test.mjs
 - A win waits on the server until the browser of the winner says that it added the amount to the balance. The browser says this in the same save that holds the new balance, so a win is not added two times and is not lost.
 - The server keeps no name with a win. The list of wins that all players get has the amount and the time of each win. The server keeps the account of each win in the list, but it sends that only to the same account, as `own`. A deleted account leaves no trace in the list.
 - `GET /api/pot` gives the pot, the last 10 wins, and the floor and the day limit for the card of the pot (`floor`, `day`) to all visitors. The CDN keeps this answer for 5 seconds. `GET /api/pot?me=1` also gives the wins that wait for the account (`mine`) and the ids of the wins of the account in the list (`own`), and needs a sign-in.
-- The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page has no control for this yet.
+- The site owner turns the pot on and off, and bars an email, with a POST to `/api/admin`: `{"pot":"on"}`, `{"pot":"off"}`, `{"bar":"an email","on":true}`. The admin page sends the switch, from the square of the pot. It has no control for the bar yet.
 - The pace is the counted bets that one win needs, as an average. The server adds the counted bets of all accounts to a count for each day (UTC). The pace is the bets of 3.5 days at the rate of the last 7 days. The server keeps the pace for 10 minutes, then works it out again.
 - A player who bets much makes the pace slower with those bets. So the game still has about two wins in a week, and that player gets a share of them, not more wins.
 - A simulation of 3,000 weeks with the code of the server and the day limit: 20 evenings out of bets in a week give 1.2 wins in a week, 150 give 2.0, and 1,000 give 2.0 with an average win of 3.9 evenings out. 5 evenings out in a week give one win in about 3 weeks. About 4 of each 10 evenings out of bets are above the day limit and do not count. A new pot has no play before it, so the first week of a busy game has 5 or 6 wins.
@@ -214,5 +217,16 @@ node --test dev/pot.test.mjs
 - The amount is the win in evenings out times the buy-in of the open session, or of the account before a buy-in, in whole units, as on the plate. A long amount gets a smaller font.
 - The band is over the plate and the last hits, and under the bottom bar of a phone. It comes in with a short movement and goes with a fade. When the player asks for less motion, it does not move.
 - A screen reader reads "A player won the pot" and the amount from a status line.
+
+### The pot on the admin page
+
+- The tile of the pot is next to the Players tile. It shows the pot in evenings out, with two decimals at most, and a green label, On, while the pot is on. With the pot off, the tile shows Off and "Push to turn it on."
+- A push on the tile grows it into the square of the pot, with the steps of the Players square. Close, Escape and a push outside the square close it. The square goes back into the tile, and the tile gets the focus.
+- The square has a switch, On and Off. A push on the side that is not set does not change the pot. The button shows "Push again to turn on" or "Push again to turn off" for 4 seconds, and a second push in that time sends the change. The game uses the same step for "Delete my account". When the square shows again, the wait stops.
+- The page has `touch-action:manipulation`, as the game has, so two fast pushes on the switch do not zoom the page in Safari on an iPhone. A pinch still zooms. A test browser does not have this zoom: check a change to this rule on the iPhone simulator.
+- The page shows a change at once. If the server does not make the change, the page goes back to how it was, and a red line under the switch tells why: "The pot did not change." and the reason, for example "There is no connection. Check your internet connection. Then do the step again." The line goes away when the square shows again. While the server works on a change, the page does not send another change.
+- With the pot on, the line under the heading shows the pot and the pace: "On. It has 1.23 evenings out. A win needs about 10 evenings out of bets." The body shows the part of the pot from the house and the part from bets, each with its percent. After a win, the house puts the floor in the pot. So the part from the house is the floor, or all of the pot when it is less than the floor, and the rest is from bets. Then come the last wins, newest first, each with its date and its amount in evenings out. The game does not show the dates of the wins, so the admin page is the one place to see them.
+- On a screen 768 px wide or less, the tiles are above the totals. Next to two tiles, the totals would be less than 280 px wide, and a long amount would go out of the panel. On a phone, the two tiles are side by side, 340 px wide or less in all. On a phone less than 375 px wide, the tiles have less padding, smaller numbers and 12 px text. An amount with more than 4 characters gets a smaller font. The numbers of the two tiles are level. On a computer, the Players tile looks the same as before.
+- If the answer of the server has no pot, the page shows no tile for the pot.
 
 Play money only. Nothing here takes or pays out real money.
