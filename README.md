@@ -41,7 +41,7 @@ node --test dev/pot.test.mjs
 | Name | What it is |
 |---|---|
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis REST endpoint and token (any `*_REST_API_URL` / `*_REST_API_TOKEN` pair also works). All keys are stored under `plinko:`, so the database can be shared with other projects. |
-| `RESEND_API_KEY` | Resend key for sending sign-in codes from `plinko@akshaydongare.com`. |
+| `RESEND_API_KEY` | Resend key for sending sign-in codes from `codes@plinko.akshaydongare.com`. The codes go from the subdomain so that codes that bounce do not hurt the mail of the main domain. Limit the key to `plinko.akshaydongare.com`. |
 | `ADMIN_EMAILS` | Comma-separated emails that can open `/admin`. |
 
 ## Start-up picture on iPhone
